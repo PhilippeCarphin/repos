@@ -70,7 +70,7 @@ def find_git_repos_in(directory, recurse, args):
     except NotADirectoryError:
         return
     except FileNotFoundError as e:
-        logger.warn(f"FileNotFoundError: {e}")
+        logger.warning(f"FileNotFoundError: {e}")
         return
 
     dirs = filter(lambda c: not c.startswith("."), contents)

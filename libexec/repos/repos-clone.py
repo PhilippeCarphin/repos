@@ -35,11 +35,14 @@ def get_args():
     if args.debug:
         logger.setLevel(logging.DEBUG)
 
-    args.url = args.url
+    if args.url.endswith('.git'):
+        logger.info(f"Removing '.git' suffix from URL")
+        args.url = args.url[:-4]
 
     return args, others
 
 class DirectoryCreator:
+    """ Dicrectory creation with undo capability """
     def __init__(self, path):
         logger.debug(f"Creating DirectoryCreator({path})")
         self.path = pathlib.Path(path) if path else None
@@ -50,27 +53,27 @@ class DirectoryCreator:
         p.mkdir()
         self.created.append(p)
     def create(self):
-        for p in reversed(self.path.parents):
-            if p.exists() and not p.is_dir():
-                logger.debug("{p} exists and is not a directory!!")
-                return False
-            if p.exists() and p.is_dir():
-                self.preexisting = p
-                continue
+        """ Remember the largest left-partial directory that already existed
+        then create subdirectories inside it until the full path is created """
+        if self.path.exists():
+            if not self.path.is_dir():
+                raise ValueError(f"Path p exists and is not a directory")
+            self.preexisting = self.path
+            return
+
+        parents = reversed(self.path.parents)
+        for p in parents:
             if not p.exists():
                 self.create_one(p)
-        if self.path.exists() and not self.path.is_dir():
-            logger.debug("{p} exists and is not a directory!!")
-            return False
+                break
+            self.preexisting = p
+        for p in parents:
+            self.create_one(p)
         if not self.path.is_dir():
             self.create_one(self.path)
 
-        if self.created:
-            if self.preexisting:
-                created = self.created[-1].relative_to(self.preexisting)
-                logger.info(f"Created directory {created} in {self.preexisting}")
-            else:
-                logger.info(f"Created directory {self.created[-1]}")
+        created = self.created[-1].relative_to(self.preexisting)
+        logger.info(f"Created directory '{created}' in '{self.preexisting}'")
 
     def undo(self):
         if self.created:
