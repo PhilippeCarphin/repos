@@ -6,14 +6,13 @@ import argparse
 import os
 import subprocess
 import pathlib
+import pwd
 
+from _repos_base import *
 import _repos_logging
 import logging
 
 logger = _repos_logging.logger
-
-class RepoError(Exception):
-    pass
 
 def arg_parser():
     p = argparse.ArgumentParser(description="Clone a git repo into repository tree and add it to repo file")
@@ -176,8 +175,12 @@ def url_to_directory(url):
         return url[4:].replace(':', '/')
     elif url[:8] == 'https://':
         return url[8:]
+    elif os.path.isdir(url):
+        owner = pwd.getpwuid(os.stat(url).st_uid)
+        logger.info(f"Cloning from filesystem")
+        return f"filesystem/{owner.pw_name}/{os.path.basename(url)}"
     else:
-        raise RepoError(f"URL '{url}' must begin with either 'git@' or 'https://'")
+        raise RepoError(f"URL '{url}' must begin with either 'git@' or 'https://' or be an existing filesystem path")
 
 if __name__ == "__main__":
     try:

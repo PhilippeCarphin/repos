@@ -42,14 +42,17 @@ __complete_repos() {
 
 	# We use the current word to filter out suggestions
 	local cur="${COMP_WORDS[COMP_CWORD]}"
+    local cword=${COMP_CWORD}
+    local prev=${COMP_WORDS[cword-1]}
 
     case "${subcommand}" in
         find) _repos_find ; return ;;
         ignore) _repos_ignore ; return ;;
         del|add|ignore) _repos_del ; return ;;
+        remote-add) _repos_remote_add ; return ;;
         comment) _repos_comment ; return ;;
         clone) _repos_clone ; return ;;
-        "") COMPREPLY+=( $(compgen -W "find ignore del add ignore comment clone" -- "${cur}" ));;
+        "") COMPREPLY+=( $(compgen -W "find ignore del add remote-add ignore comment clone" -- "${cur}" ));;
         *) printf "\n${FUNCNAME[0]}: unknown subcommand '%s'\n%s" "${subcommand}" "${PS1@P}${COMP_LINE}"
     esac
 
@@ -441,19 +444,21 @@ orcd(){
     printf "\033[33mcd ${dir}\033[0m\n"
     cd "$dir"
 }
+_orcd_get_users(){
+    local x
+    for x in $HOME/.config/repos/*.yml ; do
+        x=${x##*/}
+        x=${x%.yml}
+        echo $x
+    done
+}
 
 __complete_orcd(){
     local cur prev cword words
     _init_completion || return
     if ((cword == 1)) ; then
         local x y
-        for x in $HOME/.config/repos/*.yml ; do
-            x=${x##*/}
-            x=${x%%.yml}
-            if [[ "${x}" == ${cur}* ]] ; then
-                COMPREPLY+=(${x})
-            fi
-        done
+        COMPREPLY=($(compgen -W "${_orcd_get_users}" -- "${cur}"))
     elif ((cword > 1)) ; then
         local repo_file=${HOME}/.config/repos/${words[1]}.yml
         if ! [[ -f ${repo_file} ]] ; then
@@ -577,7 +582,7 @@ if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
 _repos_complete_url(){
 
     local url=$1
-    local x user domain
+    local x user domain repo
     case ${url} in
         git@*:*/*|https://*/*/) return ;;
         git@*:*)
@@ -595,6 +600,22 @@ _repos_complete_url(){
         https://*)
             x=${url#https://} ; domain=${x%%:*}
             COMPREPLY+=( $(compgen -P "https://" -S / -W "$(_repos_get_domains)" -- "${domain}") )
+            ;;
+        o:*:*)
+            x=${url#o:}
+            printf "\nurl='${url}', x='${x}'\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
+            user=${x%%:*}
+            repo=${x#${user}:}
+            COMPREPLY+=( $(compgen -W "$(repos -F ~/.config/repos/${user}.yml -list-names)" -- "${repo}"))
+            ;;
+        o:*)
+            user=${url#o:}
+            COMPREPLY+=( $(compgen -S ":" -W "$(_orcd_get_users)" -- "${user}"))
+            ;;
+        .*|~*|/*)
+            # Only trigger filesystem completion if it has been explicitly
+            # requested
+            _filedir
             ;;
         *)
             COMPREPLY+=( $(compgen -W "https:// git@" -- "${url}") )
@@ -630,6 +651,14 @@ _repos_clone(){
     compopt -o nospace
     compopt +o default
     _repos_complete_url ${words[cword]}
+}
+
+_repos_remote_add(){
+    if (( cword == 2 )) ; then
+        COMPREPLY=($(compgen -W "$(_orcd_get_users)" -- "${cur}"))
+    elif (( cword == 3 )) ; then
+        COMPREPLY=($(compgen -W "$(repos -F ~/.config/repos/${prev}.yml -list-names 2>/dev/null)" -- "${cur}"))
+    fi
 }
 
 complete -F __complete_repos repos
