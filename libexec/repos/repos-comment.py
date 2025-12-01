@@ -54,7 +54,7 @@ def main():
             return 1
         if args.set:
             if 'comment' in repo:
-                logger.error(f"Replacing previous comment '{repo['comment']}'")
+                logger.warning(f"Replacing previous comment '{repo['comment']}'")
             logger.info(f"Setting comment to '{args.set}'")
             repo['comment'] = args.set
         elif args.clear:
