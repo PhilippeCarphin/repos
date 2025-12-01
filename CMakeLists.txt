@@ -46,9 +46,20 @@ install(DIRECTORY share/repos/html/viewer/ DESTINATION share/repos/html/viewer)
 
 install(
     FILES
-        completions/repos_completion.bash
+        share/bash-completion/completions/repos.bash
+        share/bash-completion/completions/orepos.bash
+        share/bash-completion/completions/rcd.bash
+        share/bash-completion/completions/rmv.bash
+        share/bash-completion/completions/orcd.bash
     DESTINATION
-        etc/bash_completion.d
+        share/bash-completion/completions
+)
+
+install(
+    FILES
+        etc/profile.d/rcd.sh
+    DESTINATION
+        etc/profile.d
 )
 install(
     FILES

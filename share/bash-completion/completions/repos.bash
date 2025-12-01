@@ -20,49 +20,41 @@
 __complete_repos() {
 
 	COMPREPLY=()
-    # As it is, this assumes that the subcommand can only be the fist argument
-    # of the repos command.  This is not enforced but it makes no sense to
-    # specify options to repos before the subcommand except for `-F CONFIG_FILE`
-    # but since this is not super likely.  If I really want to, I can do like
-    # git_completion.bash to look through the words and find the subcommand that
-    # way.  It is at the start of the function `__git_main`.
-
-    local c=1
-    local w=""
-    local subcommand
-    while (( c < COMP_CWORD )) ; do
-        w=${COMP_WORDS[c]}
-        case $w in
-            -F) ((c++)) ;; # skip -F CONFIG_FILE
-            -*) ;;
-            *) subcommand="${w}" ; break ;;
-        esac
-        ((c++))
-    done
-
-	# We use the current word to filter out suggestions
 	local cur="${COMP_WORDS[COMP_CWORD]}"
-    local cword=${COMP_CWORD}
-    local prev=${COMP_WORDS[cword-1]}
-
-    case "${subcommand}" in
-        find) _repos_find ; return ;;
-        ignore) _repos_ignore ; return ;;
-        del|add|ignore) _repos_del ; return ;;
-        remote-add) _repos_remote_add ; return ;;
-        comment) _repos_comment ; return ;;
-        clone) _repos_clone ; return ;;
-        "") COMPREPLY+=( $(compgen -W "find ignore del add remote-add ignore comment clone" -- "${cur}" ));;
-        *) printf "\n${FUNCNAME[0]}: unknown subcommand '%s'\n%s" "${subcommand}" "${PS1@P}${COMP_LINE}"
-    esac
-
+	local cword=${COMP_CWORD}
+	local prev=${COMP_WORDS[cword-1]}
 	if __repos_dash_dash_in_words ; then
 		return
 	fi
 
+	local c=1
+	local w=""
+	local subcommand
+	while (( c < COMP_CWORD )) ; do
+		w=${COMP_WORDS[c]}
+		case $w in
+			-F) ((c++)) ;; # skip -F CONFIG_FILE
+			-*) ;;
+			*) subcommand="${w}" ; break ;;
+		esac
+		((c++))
+	done
+
+	case "${subcommand}" in
+		find) _repos_find ; return ;;
+		ignore) _repos_ignore ; return ;;
+		del|add|ignore) _repos_del ; return ;;
+		remote-add) _repos_remote_add ; return ;;
+		comment) _repos_comment ; return ;;
+		clone) _repos_clone ; return ;;
+		"") COMPREPLY+=( $(compgen -W "find ignore del add remote-add ignore comment clone" -- "${cur}" ));;
+		*) printf "\n${FUNCNAME[0]}: unknown subcommand '%s'\n%s" "${subcommand}" "${PS1@P}${COMP_LINE}"
+	esac
+
 	option=$(__repos_get_current_option)
 	if __repos_option_has_arg "$option" ; then
 		__suggest_repos_args_for_option ${option}
+		return
 	elif [[ "${cur}" == -* ]] ; then
 		__suggest_repos_options
 	fi
@@ -89,7 +81,7 @@ __repos_get_current_option(){
 }
 
 __suggest_repos_options(){
-	candidates+=" -F -all -days -generate-config -get-dir -j -list-names -list-paths -no-fetch -noignore -path -r -recent"
+	COMPREPLY+=( $(compgen -W "-F -all -days -generate-config -get-dir -j -list-names -list-paths -no-fetch -noignore -path -r -recent" -- "${cur}") )
 }
 __repos_option_has_arg(){
     local option=$1
@@ -134,111 +126,9 @@ __suggest_repos_key_path_values(){
 }
 
 __suggest_repos_key_r_values(){
-    COMPREPLY+=( compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}" )
+    COMPREPLY+=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}") )
 }
 
-
-function expand_repo_dir(){
-
-    local repo_name=${1%%/*}
-    local repo_subdir
-    if [[ ${1} == */* ]] ; then
-        repo_subdir=${1#*/}
-    fi
-    shift
-
-    local repo_dir
-    if ! repo_dir=$(repos "${repo_file[@]}" -get-dir ${repo_name} "$@" 2>/dev/null) ; then
-        return 1
-    fi
-
-    echo "${repo_dir}/${repo_subdir}"
-}
-
-function rcd(){
-    local repo_file=()
-    case $1 in
-        -F) repo_file=(-F $2) ; shift ; shift ;;
-        --help) man ${FUNCNAME[0]} ; return ;;
-        -h)
-        echo "rcd : 'repos-cd' is a shell function to cd to repos
-by their names in ~/.config/repos.yml.  This function
-has AUTOCOMPLETE based on the repos listed in ~/.config/repos.yml
-
-Usage:
-
-    rcd REPO-NAME/SUBDIR
-
-See 'man rcd' or '${FUNCNAME[0]} --help' for more information."
-        return ;;
-    esac
-
-    local dir
-    if ! dir=$(expand_repo_dir $1) ; then
-        _repos_error "No repo '$1' in ~/.config/repos.yml"
-        return 1
-    fi
-
-    if [[ -v __shell_grayscale ]] ; then
-        printf "cd $dir\n"
-    else
-        printf "\033[33mcd $dir\033[0m\n"
-    fi
-    cd $dir
-}
-
-function rvi(){
-    local path
-    if ! path=$(expand_repo_dir $1) ; then
-        _repos_error "No repo '$1' in ~/.config/repos.yml"
-        return 1
-    fi
-    vim $path
-}
-
-function _repos_error(){
-    if [[ -v __shell_grayscale ]] ; then
-        printf "${FUNCNAME[1]}: ERROR: $*\n" >&2
-    else
-        printf "${FUNCNAME[1]}: \033[1;31mERROR\033[0m: $*\n" >&2
-    fi
-}
-
-
-
-function rmv(){
-    local -a to_move
-    local colon_found=false
-    for tm in "$@" ; do
-        if [[ ${tm} == ":" ]] ; then
-            shift
-            colon_found=true
-            break
-        fi
-        shift
-        to_move+=("${tm}")
-    done
-    if [[ "${colon_found}" == false ]] ; then
-        _repos_error "rmv requires colon"
-        return 1
-    fi
-    local dest=${1}
-    if [[ -z "${dest}" ]] ; then
-        _repos_error "Destination not specified"
-        return 1
-    fi
-
-    local true_dest
-    if ! true_dest=$(expand_repo_dir ${dest}) ; then
-        _repos_error "No repo '$1' in ~/.config/repos.yml"
-        return 1
-    fi
-
-    local display_true_dest=$(printf "%s\033[1m%s\033[0m/%s\n" \
-        ${true_dest%%${dest}} ${dest%%/*} ${dest#*/})
-    echo "mv ${to_move[@]} ${display_true_dest}"
-    mv "${to_move[@]}" ${true_dest}
-}
 
 function __complete_rmv(){
 	local cur="${COMP_WORDS[COMP_CWORD]}"
@@ -306,6 +196,7 @@ __complete_rvi(){
         fi;
     fi
 }
+
 __complete_relative_dirs(){
     # Complete subdirs of container
     local container=$1
@@ -407,15 +298,6 @@ __complete_rcd_internal(){
     fi;
 }
 
-orepos(){
-    local name=$1 ; shift
-    case $1 in
-        --help) man ${FUNCNAME[0]} ; return ;;
-        -h) printf "${FUNCNAME[0]} NAME [repos-arguments]\n\n\tShortcut for 'repos -F ~/.config/repos/\${NAME}.yml -no-fetch \"\$@\"\n" return ;;
-    esac
-    repos -F $HOME/.config/repos/${name}.yml -no-fetch "$@"
-}
-
 __complete_orepos(){
     local cur prev cword words
     _init_completion || return
@@ -434,16 +316,6 @@ __complete_orepos(){
 
 complete -F __complete_orepos orepos
 
-orcd(){
-    local repo_file_basename=$1
-    local dir=$2
-    if ! dir="$(expand_repo_dir ${dir} -F ${HOME}/.config/repos/${repo_file_basename}.yml)" ; then
-        echo "${FUNCNAME[0]}: ERROR: Could not get directory of repo '${repo_name}' in '${HOME}/.config/${repo_file_basename}.yml'"
-        return 1
-    fi
-    printf "\033[33mcd ${dir}\033[0m\n"
-    cd "$dir"
-}
 _orcd_get_users(){
     local x
     for x in $HOME/.config/repos/*.yml ; do
@@ -498,8 +370,7 @@ _repos_comment(){
     local prev=${COMP_WORDS[${COMP_CWORD}-1]}
     local cur=${COMP_WORDS[${COMP_CWORD}]}
     case "${prev}" in
-        name) COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}") ) ; return ;;
-        comment) return ;;
+        --name) COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}") ) ; return ;;
         -F) _filedir ; return ;;
     esac
     COMPREPLY=( $(compgen -W "--get --set --clear --name -F -h --help" -- "${cur}"))
@@ -547,6 +418,7 @@ if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
         printf "\nINFO: python package pyyaml required for domain completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
     fi
 }
+
 _repos_get_domain_users(){
     local f=~/.config/repos.yml
     if ! [[ -f $f ]] ; then
@@ -579,6 +451,7 @@ if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
         printf "\nINFO: python package pyyaml required for user completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
     fi
 }
+
 _repos_complete_url(){
 
     local url=$1
@@ -674,13 +547,3 @@ complete -F _repo-ignore repo-ignore rign
 complete -F __complete_rcd rcd
 complete -F __complete_rvi rvi
 complete -F __complete_rmv rmv
-
-if ! [ -e ~/.config/repos.yml ] ; then
-    printf "\033[33mrepos_completion.bash : WARNING: No '~/.config/repos.yml' file found.\n" >&2
-    printf "The 'rcd' command and some subcommands of 'repos' need this file to exist\n" >&2
-    printf "Consider doing \n" >&2
-    printf "    'repos find DIR --merge [--recursive]'\n" >&2
-    printf "to add all repos inside DIR to ~/.config/repos.yml or\n" >&2
-    printf "    'repos add'\n" >&2
-    printf "from within a git repository to add PWD as a git repo\033[0m\n" >&2
-fi
