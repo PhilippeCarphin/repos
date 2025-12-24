@@ -33,7 +33,7 @@ def main():
         if repo_root is None:
             logger.error(f"No --name provided and could not find repo root starting at PWD")
             return 1
-        logger.info(f"Using basename(REPO_ROOT): '{repo_root.name}' as repo name to commment")
+        logger.info(f"Using basename(REPO_ROOT): '{repo_root.name}' as repo name to ignore")
         args.name = os.path.basename(repo_root.name)
 
     with open(repo_file) as f:
