@@ -104,6 +104,10 @@ def main():
     with open(repo_file) as y:
         repo_dict = yaml.safe_load(y)
 
+    remove_dot_git=repo_dict.get('config').get('remove-dot-git', False)
+    if remove_dot_git and args.url.endswith('.git'):
+        logger.info(f"Removing '.git' from URL")
+        args.url = args.url[:-4]
 
     if args.dest:
         repo_dest = args.dest
