@@ -330,7 +330,7 @@ __complete_orcd(){
     _init_completion || return
     if ((cword == 1)) ; then
         local x y
-        COMPREPLY=($(compgen -W "${_orcd_get_users}" -- "${cur}"))
+        COMPREPLY=($(compgen -W "$(_orcd_get_users)" -- "${cur}"))
     elif ((cword > 1)) ; then
         local repo_file=${HOME}/.config/repos/${words[1]}.yml
         if ! [[ -f ${repo_file} ]] ; then
