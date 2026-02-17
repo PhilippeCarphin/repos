@@ -1,5 +1,10 @@
 #%Module
+set VERSION "0.0.0"
+set ModulesHelp {} {
+    puts stderr "repos is a tool to keep track of multiple repos and some shell functions"
+}
+module-whatis "repos is a tool to keep track of multiple repos"
 
-# source-sh bash @CMAKE_INSTALL_PREFIX@/etc/$::env(HOME)/sourced_file.bash
-append-path PATH @CMAKE_INSTALL_PREFIX@/bin
-
+source-sh    bash          @CMAKE_INSTALL_PREFIX@/etc/profile.d/rcd.sh
+prepend-path PATH          @CMAKE_INSTALL_PREFIX@/bin
+prepend-path XDG_DATA_DIRS @CMAKE_INSTALL_PREFIX@/share
