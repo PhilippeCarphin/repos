@@ -95,8 +95,6 @@ class DirectoryCreator:
 
 def main():
     args, clone_args = get_args()
-    print(f"args={args}")
-    print(f"clone_args={clone_args}")
     #
     # Load repofile
     #

@@ -5,6 +5,10 @@ import argparse
 import subprocess
 import os
 
+import _repos_logging
+import logging
+logger = _repos_logging.logger
+
 DESCRIPTION = "Server for repos"
 repos_root = os.path.normpath(f"{os.path.dirname(__file__)}/..")
 
@@ -30,14 +34,14 @@ class MyServer(http.server.BaseHTTPRequestHandler):
         if self.headers.get('Sec-Fetch-Site', "") == "same-origin":
             return True
         else:
-            print(f"Header 'Sec-Fetch-Site' is not present or is not or does not have value 'same-origin'")
+            logger.info(f"Header 'Sec-Fetch-Site' is not present or does not have value 'same-origin'")
         if 'Origin' not in self.headers:
-            print(f"Refusing because: Origin not in self.headers: \n\033[36m{str(self.headers).strip()}\033[0m")
+            logger.info(f"Refusing because: Origin not in self.headers: \n\033[36m{str(self.headers).strip()}\033[0m")
             self.send_response(403)
             return False
 
         if self.headers['Origin'] not in args.allowed_origins:
-            print(f"Refusing because origin: {self.headers['Origin']} not in allowed origins: {args.allowed_origins}")
+            logger.info(f"Refusing because origin: {self.headers['Origin']} not in allowed origins: {args.allowed_origins}")
             self.send_response(403)
             return False
         return True
@@ -53,11 +57,11 @@ class MyServer(http.server.BaseHTTPRequestHandler):
         if os.path.isfile(fullpath):
             self.wfile.write(open(fullpath, 'rb').read())
         else:
-            print(f"Requested file '{path}' not found")
+            logger.info(f"Requested file '{path}' not found")
 
     def do_OPTIONS(self):
         """Assume that requests with method GET are CORS preflight requests"""
-        print(f"Got an OPTIONS request")
+        logger.info(f"Got an OPTIONS request")
         if not self.allow_origin():
             return
 
@@ -74,7 +78,6 @@ class MyServer(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", "/repos-server/viewer/repos.html")
             self.end_headers()
             return
-        # print(f"path = {self.path}")
         if self.path.startswith("/repos-server/viewer"):
             self.serve_viewer()
             return
@@ -101,7 +104,7 @@ class MyServer(http.server.BaseHTTPRequestHandler):
 try:
     args = get_args()
     server = http.server.HTTPServer((args.host, args.port), MyServer)
-    print(f"Server listening on address : \033[1;33m{args.host}\033[0m, port \033[1;34m{args.port}\033[0m")
+    logger.info(f"Server listening on address : \033[1;33m{args.host}\033[0m, port \033[1;34m{args.port}\033[0m")
     server.serve_forever()
 except KeyboardInterrupt:
     quit(130)

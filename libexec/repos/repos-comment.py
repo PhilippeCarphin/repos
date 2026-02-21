@@ -50,7 +50,7 @@ def main():
 
     if args.set or args.clear:
         if args.set == "":
-            logger.error(f"Use --del to remove comments", file=sys.stderr)
+            logger.error(f"Use --del to remove comments")
             return 1
         if args.set:
             if 'comment' in repo:
@@ -67,7 +67,7 @@ def main():
         if 'comment' in repo:
             print(repo['comment'])
         else:
-            logger.error("The repo '{args.name}' has no comment", file=sys.stderr)
+            logger.error("The repo '{args.name}' has no comment")
             return 1
 
 if __name__ == "__main__":
