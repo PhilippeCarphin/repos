@@ -468,11 +468,11 @@ _repos_complete_url(){
             ;;
         https://*/*)
             x=${url#https://} ; user=${x##*/} ; domain=${x%%/${user}}
-            COMPREPLY+=( $(compgen -P "https://${domain}/" -S / -W "$(_repos_get_domain_users ${domain})" -- "${user}") )
+            COMPREPLY+=( $(compgen -P "//${domain}/" -S / -W "$(_repos_get_domain_users ${domain})" -- "${user}") )
             ;;
         https://*)
             x=${url#https://} ; domain=${x%%:*}
-            COMPREPLY+=( $(compgen -P "https://" -S / -W "$(_repos_get_domains)" -- "${domain}") )
+            COMPREPLY+=( $(compgen -P "//" -S / -W "$(_repos_get_domains)" -- "${domain}") )
             ;;
         o:*:*)
             x=${url#o:}
