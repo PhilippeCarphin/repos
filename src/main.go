@@ -770,16 +770,6 @@ func shouldPrint(args args, ri *repoInfo) (bool){
 }
 
 
-func generateShellAutocomplete(database []*repoInfo, args args, out io.Writer) error {
-
-	for _, ri := range database {
-		fmt.Fprintf(os.Stdout, "complete -f -c repos -n 'contains -- -r (commandline -opc)' -a %s -d %s\n", ri.Config.Name, ri.Config.Path)
-	}
-
-	return nil
-}
-
-
 func newShellInDir(directory string) (int, error) {
 
 	fmt.Fprintf(os.Stderr, "\033[33mWARNING: This is a beta feature, maybe use rcd instead\033[0m\n")
