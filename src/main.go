@@ -14,8 +14,6 @@ import (
 	"path/filepath"
 
 	"bufio"
-	"io"
-	"io/ioutil"
 
 	"gopkg.in/yaml.v2"
 	"encoding/json"
@@ -283,7 +281,7 @@ func dumpDatabase(filename string, database []*repoInfo) {
 	if err != nil {
 		panic(err)
 	}
-	ioutil.WriteFile(filename, yamlOut, 0644)
+	os.WriteFile(filename, yamlOut, 0644)
 }
 
 func showRecentCommits(database []*repoInfo, args args) error {
@@ -307,7 +305,7 @@ func showRecentCommits(database []*repoInfo, args args) error {
 func readDatabase(filename string) ([]*repoInfo, *config, error) {
 	repoFile := RepoFile{}
 
-	yml, err := ioutil.ReadFile(filename)
+	yml, err := os.ReadFile(filename)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -424,7 +422,7 @@ func generateConfig(filename string) {
 	y := strings.Builder{}
 	nbRepos := 0
 
-	subdirs, err := ioutil.ReadDir(".")
+	subdirs, err := os.ReadDir(".")
 	if err != nil {
 		panic(err)
 	}
@@ -446,7 +444,7 @@ func generateConfig(filename string) {
 	}
 
 	if filename != "" {
-		ioutil.WriteFile(filename, []byte(y.String()), 0644)
+		os.WriteFile(filename, []byte(y.String()), 0644)
 	} else {
 		fmt.Printf(y.String())
 	}
