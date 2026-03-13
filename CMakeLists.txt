@@ -17,10 +17,6 @@ orgmanpages_add_man_target()
 include(CTest)
 add_custom_target(check COMMAND CTEST_OUTPUT_ON_FAILURE=true ${CMAKE_CTEST_COMMAND})
 
-if(SSM_PACKAGE_NAME)
-    install(FILES completions/repos_completion.bash DESTINATION etc/profile.d/ RENAME ${SSM_PACKAGE_NAME}.sh)
-endif()
-
 set(repos_exec ${CMAKE_BINARY_DIR}/repos)
 add_custom_command(
     OUTPUT repos
