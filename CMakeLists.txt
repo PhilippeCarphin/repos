@@ -9,6 +9,7 @@ if("${CMAKE_INSTALL_PREFIX}" STREQUAL "/usr/local")
     message(STATUS "Setting CMAKE_INSTALL_PREFIX to ${CMAKE_INSTALL_PREFIX}")
 endif()
 
+set(MODULE_DESTINATION share/modulefiles CACHE PATH "Destination for environment modules.  Relative paths will taken as relative to \${CMAKE_INSTALL_PREFIX}")
 
 include(orgmanpages)
 orgmanpages_add_man_target()
@@ -30,7 +31,7 @@ add_custom_command(
 add_custom_target(build-repos ALL DEPENDS repos)
 
 configure_file(modulefile.in modulefile @ONLY)
-install(FILES ${CMAKE_BINARY_DIR}/modulefile DESTINATION $ENV{HOME}/privatemodules RENAME repos)
+install(FILES ${CMAKE_BINARY_DIR}/modulefile DESTINATION ${MODULE_DESTINATION} RENAME repos)
 install(PROGRAMS ${repos_exec} DESTINATION bin)
 install(DIRECTORY bin/ DESTINATION bin USE_SOURCE_PERMISSIONS PATTERN *~ EXCLUDE PATTERN .* EXCLUDE)
 install(
