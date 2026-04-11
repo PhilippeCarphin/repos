@@ -80,6 +80,7 @@ func getArgs() args {
 	flag.BoolVar(&a.all, "all", false, "Print all repos instead of just the onse with modifications")
 	flag.BoolVar(&a.noignore, "noignore", false, "Disregard the ignore flag on repos")
 	flag.StringVar(&a.outputFormat, "output-format", "ansi", "Output format, one of 'ansi', 'text', 'json'")
+	flag.StringVar(&a.name, "name", "", "Single repo name")
 
 	flag.Parse()
 	a.posargs = flag.Args()
@@ -652,6 +653,17 @@ func main() {
 		fmt.Fprintf(os.Stderr, "\033[33mWARNING\033[0m No repos listed in '%s'\n", databaseFile)
 	}
 
+	if args.name != "" {
+		for _, ri := range database {
+			if ri.Config.Name == args.name {
+				ri.getRepoInfo(args)
+				printRepoInfo(ri, args.outputFormat == "ansi" || args.outputFormat == "", args.branch)
+				break
+			}
+		}
+		return
+	}
+
 
 	if args.recent {
 		showRecentCommits(database, args)
@@ -720,11 +732,10 @@ func main() {
 		go func(r *repoInfo) {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			var err error
-			r.State, err = r.Config.getState(args)
+			// var err error
+			err := r.getRepoInfo(args)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				r.State.RemoteState = RemoteState{-1,-1}
+				fmt.Fprintf(os.Stderr, "%v", err)
 			}
 			infoCh <- r
 		}(ri)
@@ -749,6 +760,18 @@ func main() {
 		}
 	}
 	close(infoCh)
+}
+
+
+func (r *repoInfo) getRepoInfo(programOptions args) (error) {
+	var err error
+	r.State, err = r.Config.getState(programOptions)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		r.State.RemoteState = RemoteState{-1,-1}
+	}
+
+	return nil
 }
 
 func shouldPrint(args args, ri *repoInfo) (bool){
