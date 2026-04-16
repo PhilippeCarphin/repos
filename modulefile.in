@@ -1,6 +1,6 @@
 #%Module
 set VERSION "0.0.0"
-set ModulesHelp {} {
+proc ModulesHelp {} {
     puts stderr "repos is a tool to keep track of multiple repos and some shell functions"
 }
 module-whatis "repos is a tool to keep track of multiple repos"
