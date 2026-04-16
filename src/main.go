@@ -96,6 +96,7 @@ type config struct {
 	Defaults      repoConfig    `yaml:"defaults"`
 	RepoDir       string        `yaml:"repo-dir"`
 	RepoDirScheme RepoDirScheme `yaml:"repo-dir-scheme"`
+	NoFetch  bool   `yaml:"no-fetch"`
 }
 
 type RepoDirScheme string
@@ -359,7 +360,7 @@ func (r repoConfig) fetch(timeout int) error {
 	return nil
 }
 
-func (r repoConfig) getState(a args) (repoState, error) {
+func (r repoConfig) getState(a args, fetch bool) (repoState, error) {
 
 	state := repoState{}
 	var err error
@@ -398,7 +399,7 @@ func (r repoConfig) getState(a args) (repoState, error) {
 	}
 	state.StagedChanges = (state.StagedInsertions > 0 || state.StagedDeletions > 0)
 
-	if !a.noFetch {
+	if fetch {
 		err := r.fetch(a.fetchTimeout)
 		if err != nil {
 			state.RemoteState = RemoteState{-1, -1}
@@ -630,18 +631,6 @@ func main() {
 		}
 	}
 
-	if args.path != "" {
-		ri := repoInfo{}
-		ri.Config.Name = fmt.Sprintf("-path %s", args.path)
-		ri.Config.Path = args.path
-		var err error
-		ri.State, err = ri.Config.getState(args)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Config.getState ERROR: %v\n", err)
-		}
-		printRepoInfo(&ri, args.outputFormat == "ansi" || args.outputFormat == "", args.branch)
-		return
-	}
 
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -655,8 +644,22 @@ func main() {
 		databaseFile = filepath.Join(home, ".config", "repos.yml")
 	}
 
-	database, _, err := readDatabase(databaseFile)
-	// fmt.Fprintf(os.Stderr, "%#v", config)
+	database, config, err := readDatabase(databaseFile)
+	fetch := !(args.noFetch || config.NoFetch)
+
+	if args.path != "" {
+		ri := repoInfo{}
+		ri.Config.Name = fmt.Sprintf("-path %s", args.path)
+		ri.Config.Path = args.path
+		var err error
+		ri.State, err = ri.Config.getState(args, fetch)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Config.getState ERROR: %v\n", err)
+		}
+		printRepoInfo(&ri, args.outputFormat == "ansi" || args.outputFormat == "", args.branch)
+		return
+	}
+
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error opening config file '%s': %+v\n", databaseFile, err)
 		os.Exit(1)
@@ -668,7 +671,7 @@ func main() {
 	if args.name != "" {
 		for _, ri := range database {
 			if ri.Config.Name == args.name {
-				ri.getRepoInfo(args)
+				ri.getRepoInfo(args, fetch)
 				printRepoInfo(ri, args.outputFormat == "ansi" || args.outputFormat == "", args.branch)
 				break
 			}
@@ -696,7 +699,7 @@ func main() {
 				if !args.noignore && ri.Config.Ignore {
 					continue
 				}
-				rs, err := ri.Config.getState(args)
+				rs, err := ri.Config.getState(args, fetch)
 				if err != nil {
 					panic(err)
 				}
@@ -740,8 +743,7 @@ func main() {
 		go func(r *repoInfo) {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			// var err error
-			err := r.getRepoInfo(args)
+			err := r.getRepoInfo(args, fetch)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "%v", err)
 			}
@@ -770,9 +772,9 @@ func main() {
 	close(infoCh)
 }
 
-func (r *repoInfo) getRepoInfo(programOptions args) error {
+func (r *repoInfo) getRepoInfo(programOptions args, fetch bool) (error) {
 	var err error
-	r.State, err = r.Config.getState(programOptions)
+	r.State, err = r.Config.getState(programOptions, fetch)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		r.State.RemoteState = RemoteState{-1, -1}
