@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"strings"
@@ -47,6 +48,7 @@ type args struct {
 	behind         bool
 	foreach        string
 	outputFormat   string
+	fetchTimeout   int
 	posargs        []string
 }
 
@@ -69,6 +71,7 @@ func getArgs() args {
 	flag.BoolVar(&a.csv, "csv", false, "Output in CSV format in certain contexts")
 	flag.StringVar(&a.csvSep, "csv-sep", ",", "Separator to use for CSV")
 	flag.BoolVar(&a.noFetch, "no-fetch", false, "Disable auto-fetching")
+	flag.IntVar(&a.fetchTimeout, "fetch-timeout", 0, "Timeout for fetch commands")
 	flag.StringVar(&a.repo, "r", "", "Start new shell with cleared environment in repo")
 	flag.BoolVar(&a.listNames, "list-names", false, "Output list of names for autocomplete")
 	flag.BoolVar(&a.listPaths, "list-paths", false, "Output list of paths for autocomplete")
@@ -333,15 +336,25 @@ func readDatabase(filename string) ([]*repoInfo, *config, error) {
 	return database, &repoFile.Config, nil
 }
 
-func (r repoConfig) fetch() error {
-	cmd := r.gitCommand("fetch")
-	cmd.Stderr = nil
-	_ = cmd.Run()
+func (r repoConfig) fetch(timeout int) error {
+	// TODO: Unify with r.gitCommand
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if timeout > 0 {
+		ctx, cancel = context.WithTimeout(context.Background(), time.Second * time.Duration(timeout))
+		defer cancel()
+	} else {
+		ctx = context.Background()
+	}
+
+	cmd := exec.CommandContext(ctx, "git", "-c", "color.ui=always", "fetch")
+	cmd.Dir = r.Path
+	cmd.Stderr = os.Stderr
+	err := cmd.Run()
 	if cmd.ProcessState == nil {
-		return fmt.Errorf("error encountered when attempting to fetch '%s'", r.Path)
 	}
 	if ! cmd.ProcessState.Success() {
-		return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, cmd.ProcessState.ExitCode())
+		return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, err)
 	}
 	return nil
 }
@@ -386,7 +399,7 @@ func (r repoConfig) getState(a args) (repoState, error) {
 	state.StagedChanges = (state.StagedInsertions > 0 || state.StagedDeletions > 0)
 
 	if !a.noFetch {
-		err := r.fetch()
+		err := r.fetch(a.fetchTimeout)
 		if err != nil {
 			state.RemoteState = RemoteState{-1,-1}
 			return state, err
