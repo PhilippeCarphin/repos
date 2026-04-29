@@ -4,20 +4,21 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"strings"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"os"
 	"os/exec"
-	"syscall"
 	"path/filepath"
+	"syscall"
 
 	"bufio"
 
-	"gopkg.in/yaml.v2"
 	"encoding/json"
+
+	"gopkg.in/yaml.v2"
 )
 
 // RepoFile sucks
@@ -52,12 +53,11 @@ type args struct {
 	posargs        []string
 }
 
-
 func getArgs() args {
 
 	var a args
 
-	flag.Usage = func(){
+	flag.Usage = func() {
 		fmt.Printf("Repos is a tool for listing the states of multiple local repos.  See man repos for more information\n\nUsage:\n\n\trepos [options]\n\nOptions:\n")
 		flag.PrintDefaults()
 	}
@@ -92,9 +92,9 @@ func getArgs() args {
 }
 
 type config struct {
-	Color    bool `yaml:"color"`
-	Defaults repoConfig `yaml:"defaults"`
-	RepoDir  string `yaml:"repo-dir"`
+	Color         bool          `yaml:"color"`
+	Defaults      repoConfig    `yaml:"defaults"`
+	RepoDir       string        `yaml:"repo-dir"`
 	RepoDirScheme RepoDirScheme `yaml:"repo-dir-scheme"`
 }
 
@@ -102,7 +102,7 @@ type RepoDirScheme string
 
 const (
 	RepoDirSchemeFlat = "flat"
-	RepoDirSchemeUrl = "url"
+	RepoDirSchemeUrl  = "url"
 	RepoDirSchemeNone = "none"
 )
 
@@ -181,7 +181,7 @@ func (r *repoConfig) hasStagedChanges() (bool, error) {
 }
 
 type RemoteState struct {
-	Ahead int
+	Ahead  int
 	Behind int
 }
 
@@ -315,7 +315,7 @@ func readDatabase(filename string) ([]*repoInfo, *config, error) {
 	}
 	err = yaml.Unmarshal(yml, &repoFile)
 	if err != nil {
-		switch err.(type){
+		switch err.(type) {
 		case *yaml.TypeError:
 			fmt.Fprintf(os.Stderr, "Error creating internal structs from valid YAML: %s: %v\n", filename, err)
 			fmt.Fprintf(os.Stderr, "Config file contains valid YAML syntax but does not define the right objects\n")
@@ -341,7 +341,7 @@ func (r repoConfig) fetch(timeout int) error {
 	var ctx context.Context
 	var cancel context.CancelFunc
 	if timeout > 0 {
-		ctx, cancel = context.WithTimeout(context.Background(), time.Second * time.Duration(timeout))
+		ctx, cancel = context.WithTimeout(context.Background(), time.Second*time.Duration(timeout))
 		defer cancel()
 	} else {
 		ctx = context.Background()
@@ -353,7 +353,7 @@ func (r repoConfig) fetch(timeout int) error {
 	err := cmd.Run()
 	if cmd.ProcessState == nil {
 	}
-	if ! cmd.ProcessState.Success() {
+	if !cmd.ProcessState.Success() {
 		return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, err)
 	}
 	return nil
@@ -401,7 +401,7 @@ func (r repoConfig) getState(a args) (repoState, error) {
 	if !a.noFetch {
 		err := r.fetch(a.fetchTimeout)
 		if err != nil {
-			state.RemoteState = RemoteState{-1,-1}
+			state.RemoteState = RemoteState{-1, -1}
 			return state, err
 		}
 	}
@@ -415,7 +415,7 @@ func (r repoConfig) getState(a args) (repoState, error) {
 	return state, nil
 }
 
-func (r *repoConfig) getCurrentBranch() (string, error){
+func (r *repoConfig) getCurrentBranch() (string, error) {
 	cmd := r.gitCommand("symbolic-ref", "--short", "HEAD")
 	cmd.Stderr = nil
 	out, err := cmd.Output()
@@ -485,7 +485,6 @@ func getRepoDir(database []*repoInfo, repoName string) (string, error) {
 	return "", fmt.Errorf("no repo with name '%s' in database", repoName)
 }
 
-
 func (rs RemoteState) String() string {
 	if rs.Ahead == -1 {
 		return "UNKNOWN"
@@ -521,7 +520,7 @@ func (rs RemoteState) ReportString() string {
 	return s
 }
 
-func printRepoInfoHeader(printBranch bool){
+func printRepoInfoHeader(printBranch bool) {
 	if printBranch {
 		fmt.Printf("REPO                           BRANCH                REMOTE STATE     STAGED         UNSTAGED          UNTRACKED    TSLC       COMMENT\n")
 	} else {
@@ -563,7 +562,7 @@ func printRepoInfo(ri *repoInfo, ansiColor bool, printBranch bool) {
 	}
 
 	if ri.State.StagedChanges {
-		fmt.Printf(" %s%s(%2df, +%-3d,-%-3d)%s", bold, yellow, ri.State.StagedFiles,  ri.State.StagedInsertions, ri.State.StagedDeletions, reset)
+		fmt.Printf(" %s%s(%2df, +%-3d,-%-3d)%s", bold, yellow, ri.State.StagedFiles, ri.State.StagedInsertions, ri.State.StagedDeletions, reset)
 	} else {
 		fmt.Printf("                 ")
 	}
@@ -589,7 +588,7 @@ func main() {
 
 	args := getArgs()
 	if args.generateConfig {
-		fmt.Printf("main: args.generateConfig");
+		fmt.Printf("main: args.generateConfig")
 		generateConfig("")
 		return
 	}
@@ -677,7 +676,6 @@ func main() {
 		return
 	}
 
-
 	if args.recent {
 		showRecentCommits(database, args)
 		return
@@ -695,7 +693,7 @@ func main() {
 		// that have certain predicates
 		if args.behind {
 			for _, ri := range database {
-				if ! args.noignore && ri.Config.Ignore {
+				if !args.noignore && ri.Config.Ignore {
 					continue
 				}
 				rs, err := ri.Config.getState(args)
@@ -731,13 +729,10 @@ func main() {
 		return
 	}
 
-
 	if args.foreach != "" {
 		reposForeach(args, database)
 		return
 	}
-
-
 
 	sem := make(chan struct{}, args.njobs)
 	infoCh := make(chan *repoInfo)
@@ -755,8 +750,8 @@ func main() {
 	}
 
 	if args.outputFormat == "json" {
-		for i:= len(database) ; i > 0 ; i -= 1 {
-			<- infoCh
+		for i := len(database); i > 0; i -= 1 {
+			<-infoCh
 		}
 		j, err := json.Marshal(&database)
 		if err != nil {
@@ -765,8 +760,8 @@ func main() {
 		os.Stdout.Write(j)
 	} else {
 		printRepoInfoHeader(args.branch)
-		for i:= len(database) ; i > 0 ; i -= 1 {
-			ri := <- infoCh
+		for i := len(database); i > 0; i -= 1 {
+			ri := <-infoCh
 			if shouldPrint(args, ri) {
 				printRepoInfo(ri, args.outputFormat == "ansi" || args.outputFormat == "", args.branch)
 			}
@@ -775,19 +770,18 @@ func main() {
 	close(infoCh)
 }
 
-
-func (r *repoInfo) getRepoInfo(programOptions args) (error) {
+func (r *repoInfo) getRepoInfo(programOptions args) error {
 	var err error
 	r.State, err = r.Config.getState(programOptions)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		r.State.RemoteState = RemoteState{-1,-1}
+		r.State.RemoteState = RemoteState{-1, -1}
 	}
 
 	return nil
 }
 
-func shouldPrint(args args, ri *repoInfo) (bool){
+func shouldPrint(args args, ri *repoInfo) bool {
 	// fmt.Fprintf(os.Stderr, "Repo info : %+v\n", ri);
 	if args.all {
 		return true
@@ -804,7 +798,6 @@ func shouldPrint(args args, ri *repoInfo) (bool){
 
 	return false
 }
-
 
 func newShellInDir(directory string) (int, error) {
 
@@ -860,6 +853,7 @@ func indentString(input string, indent string) string {
 	}
 	return b.String()
 }
+
 // Unused function
 // func getDummyRepo() *repoInfo {
 //
@@ -878,9 +872,14 @@ func indentString(input string, indent string) string {
 // 	return &ri
 // }
 
-func reposForeach(a args, database []*repoInfo){
+func reposForeach(a args, database []*repoInfo) {
 	sem := make(chan struct{}, a.njobs)
-	outputCh := make(chan struct {*repoInfo; out string; err string; code int})
+	outputCh := make(chan struct {
+		*repoInfo
+		out  string
+		err  string
+		code int
+	})
 	var wg sync.WaitGroup
 	for _, ri := range database {
 		if !a.noignore && ri.Config.Ignore {
@@ -903,7 +902,12 @@ func reposForeach(a args, database []*repoInfo){
 					stderr = fmt.Sprintf("Internal error : %+v", err)
 				}
 			}
-			outputCh <- struct{*repoInfo;out string; err string; code int}{r,strings.Trim(string(out), "\n"),strings.Trim(stderr, "\n"), exitCode}
+			outputCh <- struct {
+				*repoInfo
+				out  string
+				err  string
+				code int
+			}{r, strings.Trim(string(out), "\n"), strings.Trim(stderr, "\n"), exitCode}
 		}(ri, &wg)
 	}
 	go func(wg *sync.WaitGroup) {
