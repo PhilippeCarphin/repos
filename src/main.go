@@ -347,15 +347,16 @@ func (r repoConfig) fetch(timeout int) error {
 	} else {
 		ctx = context.Background()
 	}
+	errorStr := strings.Builder{}
 
 	cmd := exec.CommandContext(ctx, "git", "-c", "color.ui=always", "fetch")
 	cmd.Dir = r.Path
-	cmd.Stderr = os.Stderr
-	err := cmd.Run()
+	cmd.Stderr = &errorStr
+	_ = cmd.Run()
 	if cmd.ProcessState == nil {
 	}
 	if !cmd.ProcessState.Success() {
-		return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, err)
+		return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, errorStr.String())
 	}
 	return nil
 }
