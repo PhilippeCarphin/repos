@@ -103,11 +103,11 @@ function rmv(){
 
 
 orepos(){
-    local name=$1 ; shift
     case $1 in
         --help) man ${FUNCNAME[0]} ; return ;;
-        -h) printf "${FUNCNAME[0]} NAME [repos-arguments]\n\n\tShortcut for 'repos -F ~/.config/repos/\${NAME}.yml -no-fetch \"\$@\"\n" return ;;
+        -h) printf "${FUNCNAME[0]} NAME [repos-arguments]\n\n\tShortcut for 'repos -F ~/.config/repos/\${NAME}.yml -no-fetch \"\$@\"\n" ; return ;;
     esac
+    local name=$1 ; shift
     repos -F $HOME/.config/repos/${name}.yml -no-fetch "$@"
 }
 
