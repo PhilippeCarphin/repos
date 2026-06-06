@@ -1,9 +1,21 @@
 #%Module
 set VERSION "0.0.0"
 proc ModulesHelp {} {
-    puts stderr "repos is a tool to keep track of multiple repos and some shell functions"
+    puts stderr "repos is a tool to keep track of multiple repos."
+    puts stderr ""
+    puts stderr "It provides the `repos` command to list the states of all registered repos"
+    puts stderr "and perform various operations on them."
+    puts stderr ""
+    puts stderr "It also provides the `rcd` (repos cd) to CD into a repo.  This"
+    puts stderr "has autocomplete (as do all commands provided by this package)."
+    puts stderr ""
+    puts stderr "This module also provides orepos and orcd to keep track of and CD to"
+    puts stderr "other user's repositories on multi-user systems."
+    puts stderr ""
+    puts stderr "More info available by loading the module and running `man repos` and `man rcd`"
 }
-module-whatis "repos is a tool to keep track of multiple repos"
+module-whatis "A tool to keep track of multiple repos"
+puts stderr "module load repos: The module for loading repos wasn't adding rcd, I fixed that.  I will remove this message in a few days"
 
 source-sh    bash          @CMAKE_INSTALL_PREFIX@/etc/profile.d/rcd.sh
 prepend-path PATH          @CMAKE_INSTALL_PREFIX@/bin
