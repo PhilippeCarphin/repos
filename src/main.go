@@ -352,7 +352,8 @@ func (r repoConfig) fetch(timeout int) error {
 	if timeout <= 0 {
 		<- cmdDoneCh
 		if !cmd.ProcessState.Success() {
-			return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, errorStr.String())
+			// return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, errorStr.String())
+			return fmt.Errorf("fetch command failed for repo  '%s'", r.Name)
 		}
 	} else {
 		select {
