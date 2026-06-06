@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"strconv"
@@ -339,26 +338,40 @@ func readDatabase(filename string) ([]*repoInfo, *config, error) {
 
 func (r repoConfig) fetch(timeout int) error {
 	// TODO: Unify with r.gitCommand
-	var ctx context.Context
-	var cancel context.CancelFunc
-	if timeout > 0 {
-		ctx, cancel = context.WithTimeout(context.Background(), time.Second*time.Duration(timeout))
-		defer cancel()
-	} else {
-		ctx = context.Background()
-	}
-	errorStr := strings.Builder{}
-
-	cmd := exec.CommandContext(ctx, "git", "-c", "color.ui=always", "fetch")
+	cmd := exec.Command("git", "-c", "safe.directory=*", "-c", "color.ui=always", "fetch")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Dir = r.Path
+	errorStr := strings.Builder{}
 	cmd.Stderr = &errorStr
-	_ = cmd.Run()
-	if cmd.ProcessState == nil {
+
+	cmdDoneCh := make(chan error, 1)
+	go func(){
+		cmdDoneCh <- cmd.Run()
+	}()
+
+	if timeout <= 0 {
+		<- cmdDoneCh
+		if !cmd.ProcessState.Success() {
+			return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, errorStr.String())
+		}
+	} else {
+		select {
+		case <- time.After(time.Duration(timeout) * time.Second):
+			// Timeout can happen while cmd.Process is still nil
+			// but that is unlikely since timeout is at least 1sec.
+			if cmd.Process != nil {
+				syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+			}
+			return fmt.Errorf("fetch command timed out for repo '%s' (timeout=%ds)", r.Name, timeout)
+		case <- cmdDoneCh:
+			if !cmd.ProcessState.Success() {
+				return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, errorStr.String())
+			}
+		}
 	}
-	if !cmd.ProcessState.Success() {
-		return fmt.Errorf("fetch command failed for repo  '%s': %v", r.Name, errorStr.String())
-	}
+
 	return nil
+
 }
 
 func (r repoConfig) getState(a args, fetch bool) (repoState, error) {
