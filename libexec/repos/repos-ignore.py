@@ -26,24 +26,20 @@ def get_args():
 
 def main():
     args = get_args()
-    repo_file = args.F if args.F else os.path.expanduser("~/.config/repos.yml")
+    database = _repos_base.load_config(args.F)
 
-    if args.name is None:
-        repo_root = _repos_base.get_repo_root(os.getcwd())
-        if repo_root is None:
+    if args.name:
+        if args.name not in database['repos']:
+            logger.error(f"No repo with name '{args.name}' in repo file '{args.F}'")
+            return 1
+        repo = database['repos'][args.name]
+    else:
+        name, repo = _repos_base.get_registered_repo_by_path(database,os.getcwd())
+        if name is None:
             logger.error(f"No --name provided and could not find repo root starting at PWD")
             return 1
-        logger.info(f"Using basename(REPO_ROOT): '{repo_root.name}' as repo name to ignore")
-        args.name = os.path.basename(repo_root.name)
+        logger.info(f"Using '{name}' as repo name to commment")
 
-    with open(repo_file) as f:
-        database = yaml.safe_load(f)
-
-    if args.name not in database['repos'] :
-        logger.error(f"No repo with name '{args.name}' in repo file '{repo_file}'")
-        return 1
-
-    repo = database['repos'][args.name]
     if args.unignore:
         if 'ignore' in repo:
             del repo['ignore']
@@ -54,9 +50,7 @@ def main():
             logger.info(f"Adding 'ignore: true' to repo '{args.name}'")
             repo['ignore'] = True
 
-
-    with open(repo_file, 'w') as f:
-        yaml.dump(database, f)
+    _repos_base.save_config(database, args.F)
 
 if __name__ == "__main__":
     sys.exit(main())
