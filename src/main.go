@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"errors"
 
 	"bufio"
 
@@ -22,8 +23,8 @@ import (
 
 // RepoFile sucks
 type RepoFile struct {
-	Repos  map[string]repoConfig
 	Config config
+	Repos  map[string]repoConfig
 }
 type args struct {
 	branch         bool
@@ -660,6 +661,14 @@ func main() {
 	}
 
 	database, config, err := readDatabase(databaseFile)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) && args.configFile == "" {
+			fmt.Fprintf(os.Stderr, "\033[1;31mERROR\033[0m: No config file present at ~/.config/repos.yml.  Please run `repos init` to create it\n")
+		} else {
+			fmt.Fprintf(os.Stderr, "\033[1;31mERROR\033[0m: %v\n", err)
+		}
+		os.Exit(1)
+	}
 	fetch := !(args.noFetch || config.NoFetch)
 
 	if args.path != "" {
@@ -675,10 +684,6 @@ func main() {
 		return
 	}
 
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error opening config file '%s': %+v\n", databaseFile, err)
-		os.Exit(1)
-	}
 	if len(database) == 0 {
 		fmt.Fprintf(os.Stderr, "\033[33mWARNING\033[0m No repos listed in '%s'\n", databaseFile)
 	}
