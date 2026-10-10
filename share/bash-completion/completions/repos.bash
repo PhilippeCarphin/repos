@@ -196,7 +196,6 @@ __repos_option_has_arg(){
 
 __suggest_repos_args_for_option(){
 	case "$1" in
-		-generate-config) __suggest_repos_key_generate_config_values ;;
 		-j) __suggest_repos_key_j_values ;;
 		-list-names) __suggest_repos_key_list_names_values ;;
 		-list-paths) return ;;
@@ -206,10 +205,6 @@ __suggest_repos_args_for_option(){
 		-recent) return ;;
 		*) return ;;
 	esac
-}
-
-__suggest_repos_key_generate_config_values(){
-	COMPREPLY+=()
 }
 
 __suggest_repos_key_j_values(){

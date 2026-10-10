@@ -33,7 +33,6 @@ type args struct {
 	command        string
 	path           string
 	name           string
-	generateConfig bool
 	njobs          int
 	noFetch        bool
 	repo           string
@@ -65,7 +64,6 @@ func getArgs() args {
 
 	flag.StringVar(&a.foreach, "foreach", "", "Do a command on every repo")
 	flag.StringVar(&a.path, "path", "", "Specify a single repo to give info for")
-	flag.BoolVar(&a.generateConfig, "generate-config", false, "Look for git repos in PWD and generate ~/.config/repos.yml file content on STDOUT.")
 	flag.IntVar(&a.njobs, "j", 1, "Number of concurrent repos to do")
 	flag.BoolVar(&a.branch, "branch", false, "Print the current branch")
 	flag.BoolVar(&a.csv, "csv", false, "Output in CSV format in certain contexts")
@@ -448,39 +446,6 @@ func (r *repoConfig) getCurrentBranch() (string, error) {
 	return fmt.Sprintf("((%s))", strings.Trim(string(out), "\n")), nil
 }
 
-func generateConfig(filename string) {
-
-	y := strings.Builder{}
-	nbRepos := 0
-
-	subdirs, err := os.ReadDir(".")
-	if err != nil {
-		panic(err)
-	}
-
-	fmt.Fprintf(&y, "repos:\n")
-	for _, f := range subdirs {
-		gitdir := fmt.Sprintf("%s/.git", f.Name())
-		if _, err := os.Stat(gitdir); err != nil {
-			continue
-		}
-		nbRepos++
-		repoName := f.Name()
-		repoPath := fmt.Sprintf("%s/%s", os.Getenv("PWD"), f.Name())
-		fmt.Fprintf(&y, "  %s:\n    path: \"%s\"\n", repoName, repoPath)
-	}
-
-	if nbRepos == 0 {
-		fmt.Fprintf(os.Stderr, "No git repos found in %s\n", os.Getenv("PWD"))
-	}
-
-	if filename != "" {
-		os.WriteFile(filename, []byte(y.String()), 0644)
-	} else {
-		fmt.Printf(y.String())
-	}
-}
-
 func (r repoConfig) getTimeSinceLastCommit() (time.Duration, error) {
 	cmd := r.gitCommand("log", "--pretty=format:%at", "-1")
 	out, err := cmd.Output()
@@ -604,11 +569,6 @@ func printRepoInfo(ri *repoInfo, ansiColor bool, printBranch bool) {
 func main() {
 
 	args := getArgs()
-	if args.generateConfig {
-		fmt.Printf("main: args.generateConfig")
-		generateConfig("")
-		return
-	}
 
 	/*
 	 * Do git style subcommand thing where 'repos add' execs a file
