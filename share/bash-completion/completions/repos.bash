@@ -17,12 +17,60 @@
 # NOTE:  Spack's environment setup defines a function '_repos' that is reused
 # between its completion functions.  Therefore, it is better to call this
 # function something else than that.
+
+_repos_builtin_subcommand_with_args=(-foreach -path)
+_repos_builtin_subcommands=(-recent -list-names -list-paths)
+_repos_options_with_args=(-j -csv-sep -fetch-timeout -r -get-dir -F -days -output-format -name)
+_repos_external_subcommands=(find ignore del add remote-add ignore comment clone)
+_repos_options_without_args=(-no-fetch)
+declare -gA _repos_desc=(
+	[-recent]="Print recent commits"
+	[-list-names]="List names of registered repos"
+	[-list-paths]="List paths of registered repos"
+
+	[-foreach]="<CMD> Run a command in all registered repos"
+	[-path]="<PATH> Get summary for single repo by path"
+
+	[-j]="<INT> Specify number of concurrent jobs"
+	[-csv-sep]="<SEP> Set separator to use with -output-format CSV"
+	[-fetch-timeout]="<SECONDS> Timeout for git fetch commands"
+	[-get-dir]="<NAME> Get path associated to repo name"
+	[-F]="<CONFIG_FILE> Specify alternate config file"
+	[-days]="<INT> Days to go back for 'repos -recent'"
+	[-output-format]="<JSON|CSV> Specify JSON or CSV output formats"
+	[-name]="<NAME> Get summary info for single repo by name"
+	[-no-fetch]="(flag) Disable fetching"
+	[-r]="<NAME> Start new shell in named repo"
+
+	[find]="Find repositories"
+	[clone]="Clone and add a repo to repo file"
+	[add]="Add existing repo to repo file"
+	[del]="Delete repo from filesystem and repo file"
+	[comment]="Set a comment on repo"
+	[ignore]="Set ignore flag on a repo"
+	[remote-add]="Add a remote to a repo with cool autocomplete"
+)
+
+declare -gA _repos_find_desc=(
+	[--exclude]="Regex to exclude from search"
+	[-F]="${_repos_desc[-F]}"
+	[--merge]="Add found repos to repo file"
+	[--cleanup]="If --merge, also remove non-existant repos"
+	[--recursive]="Search recursively"
+	[--help]="Print help and exit"
+	[-h]="Print help and exist"
+	[--debug]="Print debug info"
+	[--include]="Override exclusions"
+)
+
 __complete_repos() {
 
 	COMPREPLY=()
-	local cur="${COMP_WORDS[COMP_CWORD]}"
-	local cword=${COMP_CWORD}
-	local prev=${COMP_WORDS[cword-1]}
+	local cur prev words cword
+	_init_completion -n ':' || return
+	# local cur="${COMP_WORDS[COMP_CWORD]}"
+	# local cword=${COMP_CWORD}
+	# local prev=${COMP_WORDS[cword-1]}
 	if __repos_dash_dash_in_words ; then
 		return
 	fi
@@ -32,11 +80,20 @@ __complete_repos() {
 	local subcommand
 	while (( c < COMP_CWORD )) ; do
 		w=${COMP_WORDS[c]}
-		case $w in
-			-F) ((c++)) ;; # skip -F CONFIG_FILE
-			-*) ;;
-			*) subcommand="${w}" ; break ;;
-		esac
+		if __repos_array_contains _repos_builtin_subcommand_with_args $w ; then
+			subcommand="$w"
+			((c++))
+		elif __repos_array_contains _repos_options_with_args $w ; then
+			((c++))
+		elif __repos_array_contains _repos_options_without_args $w ; then
+			:
+		elif [[ $w != -* ]] ; then
+			subcommand="$w"
+			break
+		else
+			subcommand=""
+			break
+		fi
 		((c++))
 	done
 
@@ -47,7 +104,8 @@ __complete_repos() {
 		remote-add) _repos_remote_add ; return ;;
 		comment) _repos_comment ; return ;;
 		clone) _repos_clone ; return ;;
-		"") COMPREPLY+=( $(compgen -W "find ignore del add remote-add ignore comment clone" -- "${cur}" ));;
+		-*) : ;; # TODO
+		"") __suggest_repos_options ; COMPREPLY+=( $(compgen -W "${_repos_external_subcommands[*]}" -- "${cur}" )); _repos_add_descriptions _repos_desc ;;
 		*) printf "\n${FUNCNAME[0]}: unknown subcommand '%s'\n%s" "${subcommand}" "${PS1@P}${COMP_LINE}"
 	esac
 
@@ -57,9 +115,57 @@ __complete_repos() {
 		return
 	elif [[ "${cur}" == -* ]] ; then
 		__suggest_repos_options
+		_repos_add_descriptions _repos_desc
 	fi
 
 	return 0
+}
+
+_repos_add_descriptions(){
+	local -n _desc_array=$1
+	local -n _comp_array=${2:-COMPREPLY}
+	local -n _comp_desc=${3:-COMPREPLY}
+	if ((${#_comp_array[@]} <= 1)) ; then
+		_comp_desc=("${_comp_array[@]}")
+		return
+	fi
+
+	#
+	# Get max lengths of candidates for alignment
+	#
+	local max_comp=0 comp
+	for comp in "${_comp_array[@]}" ; do
+		if (( ${#comp} > max_comp )) ; then
+			max_comp=${#comp}
+		fi
+	done
+
+	#
+	# Format completion+descriptions so that descriptions are vertically
+	# aligned and do not go past the width of the screen
+	# The '-4' is the space, the two parens, and the potential '…'
+	#
+	local max_desc_len=$((COLUMNS - max_comp - 4))
+	for((i=0;i<${#_comp_array[@]};i++)); do
+		comp=${_comp_array[i]}
+		local desc=${_desc_array[${comp}]}
+		if ((${#desc} > max_desc_len)) ; then
+			desc=${desc:0:$((max_desc_len-1))}
+			desc+='…'
+		fi
+		printf -v _comp_desc[i] "%-${max_comp}s (%s)" "${_comp_array[i]}" "${desc}"
+	done
+}
+
+__repos_array_contains(){
+	local -n _array=${1}
+	local element=${2}
+	for e in "${_array[@]}" ; do
+		if [[ $e == $element ]] ; then
+			return 0
+		fi
+	done
+	return 1
 }
 
 __repos_dash_dash_in_words(){
@@ -81,14 +187,11 @@ __repos_get_current_option(){
 }
 
 __suggest_repos_options(){
-	COMPREPLY+=( $(compgen -W "-F -all -days -generate-config -get-dir -j -list-names -list-paths -no-fetch -noignore -path -r -recent" -- "${cur}") )
+	COMPREPLY=($(compgen -W "${_repos_buitin_subcommands[*]} ${_repos_builtin_subcommand_with_args[*]} ${_repos_options_with_args[*]}" -- "${cur}"))
 }
+
 __repos_option_has_arg(){
-    local option=$1
-    case "$1" in
-        -get-dir|-F|-j|-days|-path) return 0 ;; # BASH True
-        *) return 1 ;; # BASH False
-    esac
+	__repos_array_contains _repos_options_with_args $1 || __repos_array_contains _repos_builtin_subcommand_with_args $1
 }
 
 __suggest_repos_args_for_option(){
@@ -100,44 +203,44 @@ __suggest_repos_args_for_option(){
 		-no-fetch) __suggest_repos_key_no_fetch_values ;;
 		-path) __suggest_repos_key_path_values ;;
 		-r|-get-dir) __suggest_repos_key_r_values ;;
-        -recent) return ;;
-        *) return ;;
+		-recent) return ;;
+		*) return ;;
 	esac
 }
 
 __suggest_repos_key_generate_config_values(){
-    COMPREPLY+=()
+	COMPREPLY+=()
 }
 
 __suggest_repos_key_j_values(){
-    printf "\n%s\n%s%s" "Nproc=$(nproc)" "${PS1@P}" "${COMP_LINE}"
+	printf "\n%s\n%s%s" "Nproc=$(nproc)" "${PS1@P}" "${COMP_LINE}"
 }
 
 __suggest_repos_key_list_names_values(){
-    COMPREPLY+=()
+	COMPREPLY+=()
 }
 
 __suggest_repos_key_no_fetch_values(){
-    COMPREPLY+=()
+	COMPREPLY+=()
 }
 
 __suggest_repos_key_path_values(){
-    COMPREPLY+=()
+	COMPREPLY+=()
 }
 
 __suggest_repos_key_r_values(){
-    COMPREPLY+=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}") )
+	COMPREPLY+=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}") )
 }
 
 
 function __complete_rmv(){
 	local cur="${COMP_WORDS[COMP_CWORD]}"
 	local prev="${COMP_WORDS[COMP_CWORD-1]}"
-    if [[ ${prev} != ":" ]] ; then
-        compopt -o default
-        return
-    fi
-    __complete_rcd
+	if [[ ${prev} != ":" ]] ; then
+		compopt -o default
+		return
+	fi
+	__complete_rcd
 }
 
 
@@ -148,390 +251,391 @@ __complete_rvi(){
 	# Compgen: takes the list of candidates and selects those matching ${cur}.
 	# Once COMPREPLY is set, the shell does the rest.
 
-    local repo_name=${cur%%/*}
-    local repo_subdir=${cur#*/}
+	local repo_name=${cur%%/*}
+	local repo_subdir=${cur#*/}
 
 
-    if [[ "${cur}" == */* ]] ; then
-        if ! repo_dir=$(repos -get-dir ${repo_name} 2>/dev/null) ; then
-            return
-        fi
-        compopt -o filenames
-        local i=0
-        # echo "\${repo_dir}/\${repo_subdir}=${repo_dir}/${repo_subdir}" >> ~/.log.txt
-        local last_full_path
-        for full_path in $(compgen -f -- ${repo_dir}/${repo_subdir}) ; do
-            if [[ $(basename ${full_path}) == .* ]] ; then
-                continue
-            fi
-            relative_path="${full_path##${repo_dir}}"
-            #
-            # The in its handling of CDPATH, the _cd function looks at
-            # whether or not we configured readline to mark directories
-            # with the 'set visible-stats on' option.  I should do that
-            # too instead of doing it only when there is a single candidate
-            #
-            if [[ -d ${full_path} ]] ; then
-                COMPREPLY[i++]="${repo_name}${relative_path}/"
-            else
-                COMPREPLY[i++]="${repo_name}${relative_path}"
-            fi
-            last_full_path=${full_path}
-        done
-        #
-        # Turn on compopt -o nospace only when we have a single candidate and
-        # we want completion to continue.  This is when the single candidate
-        # is a non-empty directory.
-        #
-        if ((${#COMPREPLY[@]} == 1)) ; then
-            if [[ -d ${last_full_path} ]] && __has_contents ${last_full_path} ; then
-                compopt -o nospace
-            fi
-        fi;
-    else
-        COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- ${cur}))
-        if ((${#COMPREPLY[@]} == 1)) ; then
-            compopt -o nospace
-            COMPREPLY[0]+=/;
-        fi;
-    fi
+	if [[ "${cur}" == */* ]] ; then
+		if ! repo_dir=$(repos -get-dir ${repo_name} 2>/dev/null) ; then
+			return
+		fi
+		compopt -o filenames
+		local i=0
+		# echo "\${repo_dir}/\${repo_subdir}=${repo_dir}/${repo_subdir}" >> ~/.log.txt
+		local last_full_path
+		for full_path in $(compgen -f -- ${repo_dir}/${repo_subdir}) ; do
+			if [[ $(basename ${full_path}) == .* ]] ; then
+				continue
+			fi
+			relative_path="${full_path##${repo_dir}}"
+			#
+			# The in its handling of CDPATH, the _cd function looks at
+			# whether or not we configured readline to mark directories
+			# with the 'set visible-stats on' option.  I should do that
+			# too instead of doing it only when there is a single candidate
+			#
+			if [[ -d ${full_path} ]] ; then
+				COMPREPLY[i++]="${repo_name}${relative_path}/"
+			else
+				COMPREPLY[i++]="${repo_name}${relative_path}"
+			fi
+			last_full_path=${full_path}
+		done
+		#
+		# Turn on compopt -o nospace only when we have a single candidate and
+		# we want completion to continue.  This is when the single candidate
+		# is a non-empty directory.
+		#
+		if ((${#COMPREPLY[@]} == 1)) ; then
+			if [[ -d ${last_full_path} ]] && __has_contents ${last_full_path} ; then
+				compopt -o nospace
+			fi
+		fi;
+	else
+		COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- ${cur}))
+		if ((${#COMPREPLY[@]} == 1)) ; then
+			compopt -o nospace
+			COMPREPLY[0]+=/;
+		fi;
+	fi
 }
 
 __complete_relative_dirs(){
-    # Complete subdirs of container
-    local container=$1
-    local subdir=$2
-    local prefix=$3
-    compopt -o filenames
-    local i=0
-    # echo "\${repo_dir}/\${repo_subdir}=${repo_dir}/${repo_subdir}" >> ~/.log.txt
-    local last_full_path
-    for full_path in $(compgen -d -- ${container}/${subdir}) ; do
-        if [[ $(basename ${full_path}) == .* ]] ; then
-            continue
-        fi
-        # echo "full_path=${full_path}" >> ~/.log.txt
-        relative_path="${full_path##${container}}"
-        # echo "relative_path=${relative_path}" >> ~/.log.txt
-        COMPREPLY[i++]="${prefix}${relative_path}"
-    done
+	# Complete subdirs of container
+	local container=$1
+	local subdir=$2
+	local prefix=$3
+	compopt -o filenames
+	local i=0
+	# echo "\${repo_dir}/\${repo_subdir}=${repo_dir}/${repo_subdir}" >> ~/.log.txt
+	local last_full_path
+	for full_path in $(compgen -d -- ${container}/${subdir}) ; do
+		if [[ $(basename ${full_path}) == .* ]] ; then
+			continue
+		fi
+		# echo "full_path=${full_path}" >> ~/.log.txt
+		relative_path="${full_path##${container}}"
+		# echo "relative_path=${relative_path}" >> ~/.log.txt
+		COMPREPLY[i++]="${prefix}${relative_path}"
+	done
 }
 
 __has_subdirs(){
-    if ! [[ -d $1 ]] ; then
-        return 1
-    fi
-    # Note this command works for MacOS and Linux.  BSD find does not have
-    # the -printf option.  It would be nicer to do `-printf . -quit` since
-    # we only care about empty vs non-empty.  But since we only care about
-    # empty vs non-empty, this works just as well.
-    local res=$(find -L $1 -mindepth 1 -maxdepth 1 -type d -print -quit)
-    (( ${#res} > 0 ))
+	if ! [[ -d $1 ]] ; then
+		return 1
+	fi
+	# Note this command works for MacOS and Linux.  BSD find does not have
+	# the -printf option.  It would be nicer to do `-printf . -quit` since
+	# we only care about empty vs non-empty.  But since we only care about
+	# empty vs non-empty, this works just as well.
+	local res=$(find -L $1 -mindepth 1 -maxdepth 1 -type d -print -quit)
+	(( ${#res} > 0 ))
 }
 
 __has_contents(){
-    if ! [[ -d $1 ]] ; then
-        return 1
-    fi
+	if ! [[ -d $1 ]] ; then
+		return 1
+	fi
 
-    local res=$(find -L $1 -mindepth 1 -maxdepth 1 -print -quit)
-    (( ${#res} > 0 ))
+	local res=$(find -L $1 -mindepth 1 -maxdepth 1 -print -quit)
+	(( ${#res} > 0 ))
 }
 
 
 __complete_rcd(){
-    # local cur="${COMP_WORDS[COMP_CWORD]}"
-    # local prev="${COMP_WORDS[COMP_CWORD-1]}"
-    local cur prev words cword
-    local repo_file
-    _init_completion || return 1
-    if [[ "${prev}" == "-F" ]] ; then
-        _filedir
-        return
-    fi
-    __complete_rcd_internal
+	# local cur="${COMP_WORDS[COMP_CWORD]}"
+	# local prev="${COMP_WORDS[COMP_CWORD-1]}"
+	local cur prev words cword
+	local repo_file
+	_init_completion || return 1
+	if [[ "${prev}" == "-F" ]] ; then
+		_filedir
+		return
+	fi
+	__complete_rcd_internal
 }
 
 __complete_rcd_get_file(){
-    for((i=1;i<cword;i++)) ; do
-        if [[ ${words[i]} == -F ]] ; then
-            local file=${words[i+1]}
-            __expand_tilde_by_ref file
-            echo ${file}
-            return
-        fi
-    done
+	for((i=1;i<cword;i++)) ; do
+		if [[ ${words[i]} == -F ]] ; then
+			local file=${words[i+1]}
+			__expand_tilde_by_ref file
+			echo ${file}
+			return
+		fi
+	done
 }
 
 __complete_rcd_internal(){
-    # When called by __complete_orcd
-    local repo_file=()
-    if [[ -n "$1" ]] ; then
-        repo_file=(-F "$1")
-    else
-        local F_arg="$(__complete_rcd_get_file)"
-        if [[ -n "${F_arg}" ]] ; then
-            repo_file=(-F "${F_arg}")
-        fi
-    fi
+	# When called by __complete_orcd
+	local repo_file=()
+	if [[ -n "$1" ]] ; then
+		repo_file=(-F "$1")
+	else
+		local F_arg="$(__complete_rcd_get_file)"
+		if [[ -n "${F_arg}" ]] ; then
+			repo_file=(-F "${F_arg}")
+		fi
+	fi
 
-    COMPREPLY=()
+	COMPREPLY=()
 
-    compopt -o nospace
-    if [[ "${cur}" != */* ]] ; then
-        COMPREPLY=( $(compgen -W "$(repos -list-names "${repo_file[@]}" 2>/dev/null)" -- "${cur}"))
-    else
-        local repo_name=${cur%%/*}
-        local repo_subdir=${cur#*/}
-        if ! repo_dir=$(repos -get-dir ${repo_name} "${repo_file[@]}" 2>/dev/null) ; then
-            return
-        fi
-        compopt -o filenames
-        __complete_relative_dirs "${repo_dir}" "${repo_subdir}" "${repo_name}"
-        local dir_to_check=${repo_dir}/${COMPREPLY[0]##${repo_name}/}
-        if ((${#COMPREPLY[@]} == 1 )) && ! __has_subdirs ${dir_to_check} ; then
-            compopt +o nospace
-        fi
-    fi
-    if ((${#COMPREPLY[@]} == 1)) ; then
-        COMPREPLY[0]+=/;
-    fi;
+	compopt -o nospace
+	if [[ "${cur}" != */* ]] ; then
+		COMPREPLY=( $(compgen -W "$(repos -list-names "${repo_file[@]}" 2>/dev/null)" -- "${cur}"))
+	else
+		local repo_name=${cur%%/*}
+		local repo_subdir=${cur#*/}
+		if ! repo_dir=$(repos -get-dir ${repo_name} "${repo_file[@]}" 2>/dev/null) ; then
+			return
+		fi
+		compopt -o filenames
+		__complete_relative_dirs "${repo_dir}" "${repo_subdir}" "${repo_name}"
+		local dir_to_check=${repo_dir}/${COMPREPLY[0]##${repo_name}/}
+		if ((${#COMPREPLY[@]} == 1 )) && ! __has_subdirs ${dir_to_check} ; then
+			compopt +o nospace
+		fi
+	fi
+	if ((${#COMPREPLY[@]} == 1)) ; then
+		COMPREPLY[0]+=/;
+	fi;
 }
 
 __complete_orepos(){
-    local cur prev cword words
-    _init_completion || return
-    if ((cword == 1)) ; then
-        COMPREPLY=($(cd $HOME/.config/repos ;
-            for x in *.yml ; do
-                if [[ "${x%%.yml}" == ${cur}* ]] ; then
-                    echo "${x%%.yml}"
-                fi
-            done
-        ))
-    else
-        __complete_repos
-    fi
+	local cur prev cword words
+	_init_completion || return
+	if ((cword == 1)) ; then
+		COMPREPLY=($(cd $HOME/.config/repos ;
+			for x in *.yml ; do
+				if [[ "${x%%.yml}" == ${cur}* ]] ; then
+					echo "${x%%.yml}"
+				fi
+			done
+		))
+	else
+		__complete_repos
+	fi
 }
 
 complete -F __complete_orepos orepos
 
 _orcd_get_users(){
-    local x
-    for x in $HOME/.config/repos/*.yml ; do
-        x=${x##*/}
-        x=${x%.yml}
-        echo $x
-    done
+	local x
+	for x in $HOME/.config/repos/*.yml ; do
+		x=${x##*/}
+		x=${x%.yml}
+		echo $x
+	done
 }
 
 __complete_orcd(){
-    local cur prev cword words
-    _init_completion || return
-    if ((cword == 1)) ; then
-        local x y
-        COMPREPLY=($(compgen -W "$(_orcd_get_users)" -- "${cur}"))
-    elif ((cword > 1)) ; then
-        local repo_file=${HOME}/.config/repos/${words[1]}.yml
-        if ! [[ -f ${repo_file} ]] ; then
-            # Expected error.
-            return 1
-        fi
-        if [[ ${cur} == */* ]] ; then
-            __complete_rcd_internal ${repo_file}
-        else
-            COMPREPLY=($(compgen -S/ -W "$(repos -F ${repo_file} -list-names)" -- ${cur} ))
-            compopt -o nospace
-        fi
-    fi
+	local cur prev cword words
+	_init_completion || return
+	if ((cword == 1)) ; then
+		local x y
+		COMPREPLY=($(compgen -W "$(_orcd_get_users)" -- "${cur}"))
+	elif ((cword > 1)) ; then
+		local repo_file=${HOME}/.config/repos/${words[1]}.yml
+		if ! [[ -f ${repo_file} ]] ; then
+			# Expected error.
+			return 1
+		fi
+		if [[ ${cur} == */* ]] ; then
+			__complete_rcd_internal ${repo_file}
+		else
+			COMPREPLY=($(compgen -S/ -W "$(repos -F ${repo_file} -list-names)" -- ${cur} ))
+			compopt -o nospace
+		fi
+	fi
 }
 complete -F __complete_orcd orcd
 
 _repo-ignore(){
-    local prev=${COMP_WORDS[${COMP_CWORD}-1]}
-    local cur=${COMP_WORDS[${COMP_CWORD}]}
-    if [[ "${prev}" == "--name" ]] ; then
-        COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- ${cur}) )
-    else
-        COMPREPLY=( $(compgen -W "--name --unignore" -- ${cur}))
-    fi
+	local prev=${COMP_WORDS[${COMP_CWORD}-1]}
+	local cur=${COMP_WORDS[${COMP_CWORD}]}
+	if [[ "${prev}" == "--name" ]] ; then
+		COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- ${cur}) )
+	else
+		COMPREPLY=( $(compgen -W "--name --unignore" -- ${cur}))
+	fi
 }
 
 _repos_del(){
-    local prev=${COMP_WORDS[${COMP_CWORD}-1]}
-    local cur=${COMP_WORDS[${COMP_CWORD}]}
-    if [[ "${prev}" == "--name" ]] ; then
-        COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- ${cur}) )
-    else
-        COMPREPLY=( $(compgen -W "--name -F" -- ${cur}))
-    fi
+	local prev=${COMP_WORDS[${COMP_CWORD}-1]}
+	local cur=${COMP_WORDS[${COMP_CWORD}]}
+	if [[ "${prev}" == "--name" ]] ; then
+		COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- ${cur}) )
+	else
+		COMPREPLY=( $(compgen -W "--name -F" -- ${cur}))
+	fi
 }
 _repos_comment(){
-    local prev=${COMP_WORDS[${COMP_CWORD}-1]}
-    local cur=${COMP_WORDS[${COMP_CWORD}]}
-    case "${prev}" in
-        --name) COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}") ) ; return ;;
-        -F) _filedir ; return ;;
-    esac
-    COMPREPLY=( $(compgen -W "--get --set --clear --name -F -h --help" -- "${cur}"))
+	local prev=${COMP_WORDS[${COMP_CWORD}-1]}
+	local cur=${COMP_WORDS[${COMP_CWORD}]}
+	case "${prev}" in
+		--name) COMPREPLY=( $(compgen -W "$(repos -list-names 2>/dev/null)" -- "${cur}") ) ; return ;;
+		-F) _filedir ; return ;;
+	esac
+	COMPREPLY=( $(compgen -W "--get --set --clear --name -F -h --help" -- "${cur}"))
 }
 _repos_find(){
-    local prev=${COMP_WORDS[${COMP_CWORD}-1]}
-    local cur=${COMP_WORDS[${COMP_CWORD}]}
-    if [[ "${prev}" == "-F" ]] ; then
-        _filedir
-        return
-    fi
-    if ! __repos_dash_dash_in_words ; then
-        COMPREPLY=( $(compgen -W " --exclude --include --merge --recursive --debug -F" -- "${cur}") )
-    fi
-    _filedir
+	local prev=${COMP_WORDS[${COMP_CWORD}-1]}
+	local cur=${COMP_WORDS[${COMP_CWORD}]}
+	if [[ "${prev}" == "-F" ]] ; then
+		_filedir
+		return
+	fi
+	if ! __repos_dash_dash_in_words ; then
+		COMPREPLY=( $(compgen -W " --exclude --include --merge --recursive --debug -F" -- "${cur}") )
+		_repos_add_descriptions _repos_find_desc
+	fi
+	_filedir
 }
 
 _repos_get_domains(){
-    local f=~/.config/repos.yml
-    if ! [[ -f $f ]] ; then
-        return 1
-    fi
+	local f=~/.config/repos.yml
+	if ! [[ -f $f ]] ; then
+		return 1
+	fi
 
-    if ! python3 -c "
+	if ! python3 -c "
 import yaml
 import os
 import sys
 if not os.path.isfile('$f'):
-    sys.exit(1)
+	sys.exit(1)
 with open('$f') as f:
-    conf = yaml.safe_load(f)
+	conf = yaml.safe_load(f)
 if 'config' in conf:
-    conf = conf['config']
+	conf = conf['config']
 else:
-    sys.exit(1)
+	sys.exit(1)
 
 if 'domains' in conf:
-    print('\n'.join(conf['domains'].keys()))
+	print('\n'.join(conf['domains'].keys()))
 
 if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
-    # Subdirectories of ${repo_dir} are git hosting domains
-    if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
-        print('\n'.join(os.listdir(conf['repo-dir'])))
+	# Subdirectories of ${repo_dir} are git hosting domains
+	if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
+		print('\n'.join(os.listdir(conf['repo-dir'])))
 " 2>/dev/null ; then
-        printf "\nINFO: python package pyyaml required for domain completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
-    fi
+		printf "\nINFO: python package pyyaml required for domain completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
+	fi
 }
 
 _repos_get_domain_users(){
-    local f=~/.config/repos.yml
-    if ! [[ -f $f ]] ; then
-        return 1
-    fi
+	local f=~/.config/repos.yml
+	if ! [[ -f $f ]] ; then
+		return 1
+	fi
 
-    if ! python3 -c "
+	if ! python3 -c "
 import yaml
 import os
 import sys
 if not os.path.isfile('$f'):
-    sys.exit(1)
+	sys.exit(1)
 with open('$f') as f:
-    conf = yaml.safe_load(f)
+	conf = yaml.safe_load(f)
 if 'config' in conf:
-    conf = conf['config']
+	conf = conf['config']
 else:
-    sys.exit(1)
+	sys.exit(1)
 
 if 'domains' in conf and '$1' in conf['domains']:
-    print('\n'.join(conf['domains']['$1']))
+	print('\n'.join(conf['domains']['$1']))
 
 if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
-    if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
-        d = os.path.join(conf['repo-dir'],'$1')
-        # Subdirectories of ${repo_dir}/${domain} are usernames/groups in that domain
-        if os.path.isdir(d):
-            print('\n'.join(os.listdir(d)))
+	if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
+		d = os.path.join(conf['repo-dir'],'$1')
+		# Subdirectories of ${repo_dir}/${domain} are usernames/groups in that domain
+		if os.path.isdir(d):
+			print('\n'.join(os.listdir(d)))
 " 2>/dev/null ; then
-        printf "\nINFO: python package pyyaml required for user completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
-    fi
+		printf "\nINFO: python package pyyaml required for user completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
+	fi
 }
 
 _repos_complete_url(){
 
-    local url=$1
-    local x user domain repo
-    case ${url} in
-        git@*:*/*|https://*/*/) return ;;
-        git@*:*)
-            x=${url#git@} ; domain=${x%%:*} ; user=${x##*:}
-            COMPREPLY+=( $(compgen -S / -W "$(_repos_get_domain_users ${domain})" -- "${user}") )
-            ;;
-        git@*)
-            x=${url#git@} ; domain=${x%%:*}
-            COMPREPLY+=( $(compgen -P "git@" -S : -W "$(_repos_get_domains)" -- "${domain}") )
-            ;;
-        https://*/*)
-            x=${url#https://} ; user=${x##*/} ; domain=${x%%/${user}}
-            COMPREPLY+=( $(compgen -P "//${domain}/" -S / -W "$(_repos_get_domain_users ${domain})" -- "${user}") )
-            ;;
-        https://*)
-            x=${url#https://} ; domain=${x%%:*}
-            COMPREPLY+=( $(compgen -P "//" -S / -W "$(_repos_get_domains)" -- "${domain}") )
-            ;;
-        o:*:*)
-            x=${url#o:}
-            printf "\nurl='${url}', x='${x}'\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
-            user=${x%%:*}
-            repo=${x#${user}:}
-            COMPREPLY+=( $(compgen -W "$(repos -F ~/.config/repos/${user}.yml -list-names)" -- "${repo}"))
-            ;;
-        o:*)
-            user=${url#o:}
-            COMPREPLY+=( $(compgen -S ":" -W "$(_orcd_get_users)" -- "${user}"))
-            ;;
-        .*|~*|/*)
-            # Only trigger filesystem completion if it has been explicitly
-            # requested
-            _filedir
-            ;;
-        *)
-            COMPREPLY+=( $(compgen -W "https:// git@" -- "${url}") )
-            ;;
-    esac
+	local url=$1
+	local x user domain repo
+	case ${url} in
+		git@*:*/*|https://*/*/) return ;;
+		git@*:*)
+			x=${url#git@} ; domain=${x%%:*} ; user=${x##*:}
+			COMPREPLY+=( $(compgen -S / -W "$(_repos_get_domain_users ${domain})" -- "${user}") )
+			;;
+		git@*)
+			x=${url#git@} ; domain=${x%%:*}
+			COMPREPLY+=( $(compgen -P "git@" -S : -W "$(_repos_get_domains)" -- "${domain}") )
+			;;
+		https://*/*)
+			x=${url#https://} ; user=${x##*/} ; domain=${x%%/${user}}
+			COMPREPLY+=( $(compgen -P "//${domain}/" -S / -W "$(_repos_get_domain_users ${domain})" -- "${user}") )
+			;;
+		https://*)
+			x=${url#https://} ; domain=${x%%:*}
+			COMPREPLY+=( $(compgen -P "//" -S / -W "$(_repos_get_domains)" -- "${domain}") )
+			;;
+		o:*:*)
+			x=${url#o:}
+			printf "\nurl='${url}', x='${x}'\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
+			user=${x%%:*}
+			repo=${x#${user}:}
+			COMPREPLY+=( $(compgen -W "$(repos -F ~/.config/repos/${user}.yml -list-names)" -- "${repo}"))
+			;;
+		o:*)
+			user=${url#o:}
+			COMPREPLY+=( $(compgen -S ":" -W "$(_orcd_get_users)" -- "${user}"))
+			;;
+		.*|~*|/*)
+			# Only trigger filesystem completion if it has been explicitly
+			# requested
+			_filedir
+			;;
+		*)
+			COMPREPLY+=( $(compgen -W "https:// git@" -- "${url}") )
+			;;
+	esac
 }
 
 _repos_clone(){
-    local prev=${COMP_WORDS[${COMP_CWORD}-1]}
-    local cur=${COMP_WORDS[${COMP_CWORD}]}
-    if [[ "${prev}" == "-F" ]] ; then
-        _filedir
-        return
-    fi
+	local prev=${COMP_WORDS[${COMP_CWORD}-1]}
+	local cur=${COMP_WORDS[${COMP_CWORD}]}
+	if [[ "${prev}" == "-F" ]] ; then
+		_filedir
+		return
+	fi
 
-    local words cword
-    if declare -f _comp__reassemble_words >/dev/null ; then
-        _comp__reassemble_words : words cword
-    else
-        __reassemble_comp_words_by_ref : words cword
-    fi
-    if [[ "${cur}" == -* ]] ; then
-        COMPREPLY=($(compgen -W "-F --dest --name --debug" -- "${cur}") )
-        return;
-    fi
+	local words cword
+	if declare -f _comp__reassemble_words >/dev/null ; then
+		_comp__reassemble_words : words cword
+	else
+		__reassemble_comp_words_by_ref : words cword
+	fi
+	if [[ "${cur}" == -* ]] ; then
+		COMPREPLY=($(compgen -W "-F --dest --name --debug" -- "${cur}") )
+		return;
+	fi
 
-    # Options that take arguments
-    case "${prev}" in
-        --dest) _filedir ; return ;;
-        --name) return ;;
-    esac
+	# Options that take arguments
+	case "${prev}" in
+		--dest) _filedir ; return ;;
+		--name) return ;;
+	esac
 
-    compopt -o nospace
-    compopt +o default
-    _repos_complete_url ${words[cword]}
+	compopt -o nospace
+	compopt +o default
+	_repos_complete_url ${words[cword]}
 }
 
 _repos_remote_add(){
-    if (( cword == 2 )) ; then
-        COMPREPLY=($(compgen -W "$(_orcd_get_users)" -- "${cur}"))
-    elif (( cword == 3 )) ; then
-        COMPREPLY=($(compgen -W "$(repos -F ~/.config/repos/${prev}.yml -list-names 2>/dev/null)" -- "${cur}"))
-    fi
+	if (( cword == 2 )) ; then
+		COMPREPLY=($(compgen -W "$(_orcd_get_users)" -- "${cur}"))
+	elif (( cword == 3 )) ; then
+		COMPREPLY=($(compgen -W "$(repos -F ~/.config/repos/${prev}.yml -list-names 2>/dev/null)" -- "${cur}"))
+	fi
 }
 
 complete -F __complete_repos repos
