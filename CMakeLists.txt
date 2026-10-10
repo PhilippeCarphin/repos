@@ -26,7 +26,10 @@ add_custom_command(
 
 add_custom_target(build-repos ALL DEPENDS repos)
 
-configure_file(modulefile.in modulefile @ONLY)
+install(CODE
+    "message(STATUS \"Configuring modulefile\: ${CMAKE_BINARY_DIR}/modulefile\")
+    configure_file(${CMAKE_SOURCE_DIR}/modulefile.in modulefile @ONLY)"
+ )
 install(FILES ${CMAKE_BINARY_DIR}/modulefile DESTINATION ${MODULE_DESTINATION} RENAME repos)
 install(PROGRAMS ${repos_exec} DESTINATION bin)
 install(DIRECTORY bin/ DESTINATION bin USE_SOURCE_PERMISSIONS PATTERN *~ EXCLUDE PATTERN .* EXCLUDE)
