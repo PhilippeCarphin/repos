@@ -182,18 +182,42 @@ func (r *repoConfig) hasStagedChanges() (bool, error) {
 type RemoteState struct {
 	Ahead  int
 	Behind int
+	Detached bool
 }
 
-func (r *repoConfig) getRemoteState() (RemoteState, error) {
-	cmd := r.gitCommand("rev-list", "--count", "--left-right", "@{upstream}...HEAD")
+func (r *repoConfig) getRemoteState() (rs RemoteState, err error) {
+	cmd := r.gitCommand("symbolic-ref", "--short", "HEAD")
 	cmd.Stderr = nil
 	out, err := cmd.Output()
-	var rs RemoteState
-	fmt.Sscanf(string(out), "%d\t%d", &rs.Behind, &rs.Ahead)
+	if err != nil {
+		if _, ok := err.(*exec.ExitError); ok {
+			rs.Detached = true
+			rs.Ahead = -1
+			rs.Behind = -1
+			return rs, nil
+		} else {
+			return rs, err
+		}
+	}
 
+	branchName := strings.TrimRight(string(out), "\n")
+
+	cmd = r.gitCommand("config", "--get", "remote.pushDefault")
+	cmd.Stderr = nil
+	out, err = cmd.Output()
+	if err != nil {
+		return rs, err
+	}
+	remote := strings.TrimRight(string(out), "\n")
+
+	cmd = r.gitCommand("rev-list", "--count", "--left-right", fmt.Sprintf("%s/%s...%s", remote, branchName, branchName))
+	cmd.Stderr = os.Stderr
+	out, err = cmd.Output()
 	if err != nil {
 		return rs, nil
 	}
+
+	fmt.Sscanf(string(out), "%d\t%d", &rs.Behind, &rs.Ahead)
 
 	return rs, nil
 }
@@ -416,7 +440,7 @@ func (r repoConfig) getState(a args, fetch bool) (repoState, error) {
 	if fetch {
 		err := r.fetch(a.fetchTimeout)
 		if err != nil {
-			state.RemoteState = RemoteState{-1, -1}
+			state.RemoteState = RemoteState{-1, -1, false}
 			return state, err
 		}
 	}
@@ -485,6 +509,9 @@ func (rs RemoteState) String() string {
 }
 func (rs RemoteState) ReportString() string {
 	var s string
+	if rs.Detached {
+		return "(detached)"
+	}
 	if rs.Ahead == -1 {
 		s = "UNKNOWN"
 	}
@@ -757,7 +784,7 @@ func (r *repoInfo) getRepoInfo(programOptions args, fetch bool) (error) {
 	r.State, err = r.Config.getState(programOptions, fetch)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		r.State.RemoteState = RemoteState{-1, -1}
+		r.State.RemoteState = RemoteState{-1, -1, false}
 	}
 
 	return nil

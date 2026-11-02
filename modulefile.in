@@ -15,7 +15,6 @@ proc ModulesHelp {} {
     puts stderr "More info available by loading the module and running `man repos` and `man rcd`"
 }
 module-whatis "A tool to keep track of multiple repos"
-puts stderr "module load repos: The module for loading repos wasn't adding rcd, I fixed that.  I will remove this message in a few days"
 
 source-sh    bash          @CMAKE_INSTALL_PREFIX@/etc/profile.d/rcd.sh
 prepend-path PATH          @CMAKE_INSTALL_PREFIX@/bin
