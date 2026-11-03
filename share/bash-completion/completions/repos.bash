@@ -643,6 +643,6 @@ complete -F _repos_clone repos-clone
 
 complete -F _repo-ignore repo-ignore rign
 
-complete -F __complete_rcd rcd
+complete -F __complete_rcd rcd rd
 complete -F __complete_rvi rvi
 complete -F __complete_rmv rmv

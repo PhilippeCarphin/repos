@@ -49,6 +49,7 @@ install(
         share/bash-completion/completions/repos.bash
         share/bash-completion/completions/orepos.bash
         share/bash-completion/completions/rcd.bash
+        share/bash-completion/completions/rd.bash
         share/bash-completion/completions/rmv.bash
         share/bash-completion/completions/orcd.bash
     DESTINATION

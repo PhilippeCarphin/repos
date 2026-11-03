@@ -48,6 +48,14 @@ See 'man rcd' or '${FUNCNAME[0]} --help' for more information."
     cd $dir
 }
 
+function rd(){
+    if [[ -z ${1:-} ]] ; then
+        _repos_error "A repo name is required as an argument"
+        return 1
+    fi
+    expand_repo_dir $1
+}
+
 function rvi(){
     local path
     if ! path=$(expand_repo_dir $1) ; then
