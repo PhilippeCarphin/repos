@@ -493,27 +493,29 @@ _repos_get_domains(){
 		return 1
 	fi
 
-	if ! python3 -c "
-import yaml
-import os
-import sys
-if not os.path.isfile('$f'):
-	sys.exit(1)
-with open('$f') as f:
-	conf = yaml.safe_load(f)
-if 'config' in conf:
-	conf = conf['config']
-else:
-	sys.exit(1)
+	if ! python3 2>/dev/null <<-\
+		PYTHON
+			import yaml
+			import os
+			import sys
+			if not os.path.isfile('$f'):
+			    sys.exit(1)
+			with open('$f') as f:
+			    conf = yaml.safe_load(f)
+			if 'config' in conf:
+			    conf = conf['config']
+			else:
+			    sys.exit(1)
 
-if 'domains' in conf:
-	print('\n'.join(conf['domains'].keys()))
+			if 'domains' in conf:
+			    print('\n'.join(conf['domains'].keys()))
 
-if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
-	# Subdirectories of ${repo_dir} are git hosting domains
-	if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
-		print('\n'.join(os.listdir(conf['repo-dir'])))
-" 2>/dev/null ; then
+			if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
+			    # Subdirectories of ${repo_dir} are git hosting domains
+			    if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
+			        print('\n'.join(os.listdir(conf['repo-dir'])))
+		PYTHON
+	then
 		printf "\nINFO: python package pyyaml required for domain completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
 	fi
 }
@@ -524,29 +526,31 @@ _repos_get_domain_users(){
 		return 1
 	fi
 
-	if ! python3 -c "
-import yaml
-import os
-import sys
-if not os.path.isfile('$f'):
-	sys.exit(1)
-with open('$f') as f:
-	conf = yaml.safe_load(f)
-if 'config' in conf:
-	conf = conf['config']
-else:
-	sys.exit(1)
+	if ! python3 2>/dev/null <<-\
+		PYTHON
+			import yaml
+			import os
+			import sys
+			if not os.path.isfile('$f'):
+			    sys.exit(1)
+			with open('$f') as f:
+			    conf = yaml.safe_load(f)
+			if 'config' in conf:
+			    conf = conf['config']
+			else:
+			    sys.exit(1)
 
-if 'domains' in conf and '$1' in conf['domains']:
-	print('\n'.join(conf['domains']['$1']))
+			if 'domains' in conf and '$1' in conf['domains']:
+			    print('\n'.join(conf['domains']['$1']))
 
-if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
-	if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
-		d = os.path.join(conf['repo-dir'],'$1')
-		# Subdirectories of ${repo_dir}/${domain} are usernames/groups in that domain
-		if os.path.isdir(d):
-			print('\n'.join(os.listdir(d)))
-" 2>/dev/null ; then
+			if 'repo-dir-scheme' in conf and conf['repo-dir-scheme'] == 'url':
+			    if 'repo-dir' in conf and os.path.isdir(conf['repo-dir']):
+			        d = os.path.join(conf['repo-dir'],'$1')
+			        # Subdirectories of ${repo_dir}/${domain} are usernames/groups in that domain
+			        if os.path.isdir(d):
+			            print('\n'.join(os.listdir(d)))
+		PYTHON
+	then
 		printf "\nINFO: python package pyyaml required for user completion\n%s%s" "${PS1@P}" "${COMP_LINE}" >&2
 	fi
 }
