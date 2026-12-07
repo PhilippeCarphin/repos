@@ -16,6 +16,7 @@ proc ModulesHelp {} {
 }
 module-whatis "A tool to keep track of multiple repos"
 
-source-sh    bash          @CMAKE_INSTALL_PREFIX@/etc/profile.d/rcd.sh
 prepend-path PATH          @CMAKE_INSTALL_PREFIX@/bin
 prepend-path XDG_DATA_DIRS @CMAKE_INSTALL_PREFIX@/share
+
+####### sh_to_modulefile etc/profile.d/rcd.sh ###################

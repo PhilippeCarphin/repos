@@ -26,11 +26,22 @@ add_custom_command(
 
 add_custom_target(build-repos ALL DEPENDS repos)
 
+
+find_program(SH_TO_MODULEFILE sh_to_modulefile HINTS $ENV{LMOD_DIR} REQUIRED)
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/modulefile.in
+    COMMAND cp ${CMAKE_SOURCE_DIR}/modulefile.in ${CMAKE_BINARY_DIR}/modulefile.in
+    COMMAND ${SH_TO_MODULEFILE} ${CMAKE_SOURCE_DIR}/etc/profile.d/rcd.sh >> ${CMAKE_BINARY_DIR}/modulefile.in
+    DEPENDS etc/profile.d/rcd.sh ${CMAKE_SOURCE_DIR}/modulefile.in
+)
+add_custom_target(module-file-preinstall ALL DEPENDS modulefile.in)
 install(CODE
     "message(STATUS \"Configuring modulefile\: ${CMAKE_BINARY_DIR}/modulefile\")
-    configure_file(${CMAKE_SOURCE_DIR}/modulefile.in modulefile @ONLY)"
- )
+    configure_file(${CMAKE_BINARY_DIR}/modulefile.in ${CMAKE_BINARY_DIR}/modulefile @ONLY)
+    "
+)
 install(FILES ${CMAKE_BINARY_DIR}/modulefile DESTINATION ${MODULE_DESTINATION} RENAME repos)
+
 install(PROGRAMS ${repos_exec} DESTINATION bin)
 install(DIRECTORY bin/ DESTINATION bin USE_SOURCE_PERMISSIONS PATTERN *~ EXCLUDE PATTERN .* EXCLUDE)
 install(
