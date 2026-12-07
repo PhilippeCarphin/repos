@@ -1,0 +1,20 @@
+#+TITLE: repos-init
+
+* NAME
+
+repos-init - create starter config file
+
+* SYNOPSIS
+
+#+begin_src shell
+repos-init [-F CONFIG_FILE]
+#+end_src
+
+* DESCRIPTION
+
+Create an initial config file for the =repos,rcd,orcd= suite of tools and
+print some starting information.
+
+* AUTHOR
+
+Philippe Carphin
