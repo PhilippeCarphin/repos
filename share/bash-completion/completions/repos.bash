@@ -21,7 +21,7 @@
 _repos_builtin_subcommand_with_args=(-foreach -path)
 _repos_builtin_subcommands=(-recent -list-names -list-paths)
 _repos_options_with_args=(-j -csv-sep -fetch-timeout -r -get-dir -F -days -output-format -name)
-_repos_external_subcommands=(find ignore del add remote-add ignore comment clone server)
+_repos_external_subcommands=(find ignore del add remote-add ignore comment clone server help init)
 _repos_options_without_args=(-no-fetch)
 declare -gA _repos_desc=(
 	[-recent]="Print recent commits"
@@ -42,6 +42,7 @@ declare -gA _repos_desc=(
 	[-no-fetch]="(flag) Disable fetching"
 	[-r]="<NAME> Start new shell in named repo"
 
+	[help]="Show manpage for subcommand"
 	[find]="Find repositories"
 	[clone]="Clone and add a repo to repo file"
 	[add]="Add existing repo to repo file"
@@ -112,6 +113,7 @@ __complete_repos() {
 		comment) _repos_comment ; return ;;
 		clone) _repos_clone ; return ;;
 		server) _repos_server ; return ;;
+		init) _repos_init ; return ;;
 		-*) : ;; # TODO
 		"") __suggest_repos_options ; COMPREPLY+=( $(compgen -W "${_repos_external_subcommands[*]}" -- "${cur}" )); _repos_add_descriptions _repos_desc ;;
 		*) printf "\n${FUNCNAME[0]}: unknown subcommand '%s'\n%s" "${subcommand}" "${PS1@P}${COMP_LINE}"
@@ -668,6 +670,19 @@ _repos_remote_add(){
 	elif (( cword == 3 )) ; then
 		COMPREPLY=($(compgen -W "$(repos -F ~/.config/repos/${prev}.yml -list-names 2>/dev/null)" -- "${cur}"))
 	fi
+}
+
+_repos_help(){
+        COMPREPLY=($(COMPGEN -W "${_repos_external_subcommands[*]}" -- "${COMP_WORDS[COMP_CWORD]}"))
+}
+
+_repos_init(){
+	local prev=${COMP_WORDS[${COMP_CWORD}-1]}
+	local cur=${COMP_WORDS[${COMP_CWORD}]}
+	case "${prev}" in
+		-F) _filedir ; return ;;
+	esac
+	COMPREPLY=( $(compgen -W "-F -h --help" -- "${cur}"))
 }
 
 complete -F __complete_repos repos
