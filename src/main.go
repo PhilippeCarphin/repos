@@ -127,6 +127,7 @@ type repoState struct {
 	TimeSinceLastCommit time.Duration
 	RemoteState         RemoteState
 	StagedChanges       bool
+	Stashes             int
 	Files               int
 	Insertions          int
 	Deletions           int
@@ -179,6 +180,17 @@ func (r *repoConfig) hasStagedChanges() (bool, error) {
 	return !cmd.ProcessState.Success(), nil
 }
 
+func (r *repoConfig) getStashCount() (int, error) {
+	cmd := r.gitCommand("rev-parse", "refs/stash")
+	cmd.Stderr = nil
+	out, err := cmd.Output()
+	if err != nil || cmd.ProcessState == nil {
+		return 0, nil
+	}
+	return len(strings.Split(strings.TrimRight(string(out), "\n"), "\n")), nil
+}
+
+
 type RemoteState struct {
 	Ahead  int
 	Behind int
@@ -211,7 +223,7 @@ func (r *repoConfig) getRemoteState() (rs RemoteState, err error) {
 	remote := strings.TrimRight(string(out), "\n")
 
 	cmd = r.gitCommand("rev-list", "--count", "--left-right", fmt.Sprintf("%s/%s...%s", remote, branchName, branchName))
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = nil
 	out, err = cmd.Output()
 	if err != nil {
 		return rs, nil
@@ -408,10 +420,10 @@ func (r repoConfig) getState(a args, fetch bool) (repoState, error) {
 		return state, err
 	}
 
-	// state.Dirty, err = r.hasUnstagedChanges()
-	// if err != nil {
-	// 	return state, err
-	// }
+	state.Stashes, err = r.getStashCount()
+	if err != nil {
+		return state, fmt.Errorf("r.getStashCount() failed for %s: %v", r.Path, err)
+	}
 
 	state.Files, state.Insertions, state.Deletions, err = r.getInsertionsAndDeletions(false)
 	if err != nil {
@@ -531,9 +543,9 @@ func (rs RemoteState) ReportString() string {
 
 func printRepoInfoHeader(printBranch bool) {
 	if printBranch {
-		fmt.Printf("REPO                           BRANCH                REMOTE STATE     STAGED         UNSTAGED          UNTRACKED    TSLC       COMMENT\n")
+		fmt.Printf("REPO                           BRANCH                REMOTE STATE     STAGED         UNSTAGED          UNTRACKED    STASHES   TSLC       COMMENT\n")
 	} else {
-		fmt.Printf("REPO                          REMOTE STATE     STAGED         UNSTAGED          UNTRACKED    TSLC       COMMENT\n")
+		fmt.Printf("REPO                          REMOTE STATE     STAGED         UNSTAGED          UNTRACKED    STASHES   TSLC       COMMENT\n")
 	}
 }
 
@@ -561,7 +573,13 @@ func printRepoInfo(ri *repoInfo, ansiColor bool, printBranch bool) {
 	fmt.Printf("%s%-30s%s", bold, ri.Config.Name, reset)
 
 	if printBranch {
-		fmt.Printf(" %-21s ", ri.State.CurrentBranch)
+		var printBranch string
+		if len(ri.State.CurrentBranch) > 21 {
+			printBranch = ri.State.CurrentBranch[:19] + ".."
+		} else {
+			printBranch = ri.State.CurrentBranch
+		}
+		fmt.Printf(" %-21s ", printBranch)
 	}
 
 	if ri.State.RemoteState.Ahead != 0 || ri.State.RemoteState.Behind != 0 {
@@ -587,6 +605,11 @@ func printRepoInfo(ri *repoInfo, ansiColor bool, printBranch bool) {
 		fmt.Printf(" %s%s%-10s%s", bold, red, s, reset)
 	} else {
 		fmt.Printf(" %s          %s", green, reset)
+	}
+	if ri.State.Stashes > 0 {
+		fmt.Printf("      %s%s%d%s   ", bold,red,ri.State.Stashes,reset)
+	} else {
+		fmt.Printf("          ")
 	}
 	fmt.Printf("   %-4d Hours", int(ri.State.TimeSinceLastCommit.Hours()))
 	fmt.Printf(" %s", ri.Config.Comment)
@@ -793,6 +816,10 @@ func (r *repoInfo) getRepoInfo(programOptions args, fetch bool) (error) {
 func shouldPrint(args args, ri *repoInfo) bool {
 	// fmt.Fprintf(os.Stderr, "Repo info : %+v\n", ri);
 	if args.all {
+		return true
+	}
+
+	if ri.State.Stashes > 0 {
 		return true
 	}
 
