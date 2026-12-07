@@ -21,7 +21,7 @@
 _repos_builtin_subcommand_with_args=(-foreach -path)
 _repos_builtin_subcommands=(-recent -list-names -list-paths)
 _repos_options_with_args=(-j -csv-sep -fetch-timeout -r -get-dir -F -days -output-format -name)
-_repos_external_subcommands=(find ignore del add remote-add ignore comment clone)
+_repos_external_subcommands=(find ignore del add remote-add ignore comment clone server)
 _repos_options_without_args=(-no-fetch)
 declare -gA _repos_desc=(
 	[-recent]="Print recent commits"
@@ -49,6 +49,7 @@ declare -gA _repos_desc=(
 	[comment]="Set a comment on repo"
 	[ignore]="Set ignore flag on a repo"
 	[remote-add]="Add a remote to a repo with cool autocomplete"
+	[server]="Start a server serving the Repos API"
 )
 
 declare -gA _repos_find_desc=(
@@ -61,6 +62,12 @@ declare -gA _repos_find_desc=(
 	[-h]="Print help and exist"
 	[--debug]="Print debug info"
 	[--include]="Override exclusions"
+)
+
+declare -gA _repos_server_desc=(
+    [--host]="Host to listen on"
+    [--port]="Port to listen on"
+    [--allowed-origins]="Accepted origins for CORS"
 )
 
 __complete_repos() {
@@ -104,6 +111,7 @@ __complete_repos() {
 		remote-add) _repos_remote_add ; return ;;
 		comment) _repos_comment ; return ;;
 		clone) _repos_clone ; return ;;
+		server) _repos_server ; return ;;
 		-*) : ;; # TODO
 		"") __suggest_repos_options ; COMPREPLY+=( $(compgen -W "${_repos_external_subcommands[*]}" -- "${cur}" )); _repos_add_descriptions _repos_desc ;;
 		*) printf "\n${FUNCNAME[0]}: unknown subcommand '%s'\n%s" "${subcommand}" "${PS1@P}${COMP_LINE}"
@@ -627,6 +635,31 @@ _repos_clone(){
 	compopt -o nospace
 	compopt +o default
 	_repos_complete_url ${words[cword]}
+}
+
+_repos_server(){
+	local cur=${COMP_WORDS[COMP_CWORD]}
+	local prev=${COMP_WORDS[COMP_CWORD-1]}
+
+	if [[ "${prev}" == "-F" ]] ; then
+		_filedir
+		return
+	fi
+	compopt +o default
+	case $prev in
+		--host) _known_hosts_real -4 "${cur}" ;;
+		--port) ;;
+		--allowed-origins)
+			_known_hosts_real -4 "${cur}"
+			if [[ '"*"' == ${cur}* ]] ; then
+				COMPREPLY+=('"*"')
+			elif [[ "'*'" == ${cur}* ]] ; then
+				COMPREPLY+=("'*'")
+			fi
+			;;
+		*) COMPREPLY+=($(compgen -W "--host --port --allowed-origins" -- "${cur}"))
+			_repos_add_descriptions _repos_server_desc ;;
+	esac
 }
 
 _repos_remote_add(){
